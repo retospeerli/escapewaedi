@@ -1,4 +1,4 @@
-import { buildMapRoom } from './projector-engine.js?v=107';
+import { buildMapRoom } from './projector-engine.js?v=109';
 
 export const INSTRUCTIONS='Klicke auf die zehn Tasten am Tisch. Gewässer und Schummerung bleiben immer an. Drücke die Tasten 1 bis 9 und 0 in beliebiger Reihenfolge oder öffne mit M die Kartenliste. Jede Ebene zählt einmal. Beantworte am Schluss die Frage zum grössten See.';
 export const PLACEHOLDER=false;
@@ -28,7 +28,7 @@ function tutorial(engine,projector,openDoor){
     <button class="mix secondary">Ebenen kombinieren</button>
     <button class="finish" disabled>Türfrage</button>
     <button class="back secondary">Zum Relief · M</button></aside>`;
-  document.body.append(dialog);
+  document.body.append(dialog);projector.bindArea(dialog);
   const ui=q=>dialog.querySelector(q);
   const buttons=layers.map(([id,name])=>{
     const b=document.createElement('button');b.type='button';
@@ -94,6 +94,7 @@ function tutorial(engine,projector,openDoor){
       if(engine.state!=='playing'||engine.dialogOpen||(!dialog.open&&!engine.locked)||e.repeat)return;
       const match=/^(?:Digit|Numpad)([0-9])$/.exec(e.code);
       if(match){e.preventDefault();select(Number(match[1]));}
+      if(e.code==='KeyG'){e.preventDefault();projector.toggleArea();return;}
       if(e.code==='KeyM'){e.preventDefault();dialog.open?close():open();}
       if(['Enter','NumpadEnter'].includes(e.code)&&!dialog.open){e.preventDefault();finish();}
     },
@@ -102,6 +103,6 @@ function tutorial(engine,projector,openDoor){
 }
 export function buildLevel(engine){
   buildMapRoom(engine,{title:'Orientierung',task:INSTRUCTIONS,layers:[0,3],isQuiz:false,code:'ZUERICHSEE',
-    layout:'./assets/maps/layout.csv?v=107',sources:['./assets/reliefs/waedenswil.stl','./assets/reliefs/waedi-v102.json','./assets/reliefs/relief-heightmap.json'],
+    layout:'./assets/maps/layout.csv?v=109',sources:['./assets/reliefs/waedenswil.stl','./assets/reliefs/waedi-v102.json','./assets/reliefs/relief-heightmap.json'],
     tutorial});
 }

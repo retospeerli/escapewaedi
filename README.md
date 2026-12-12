@@ -1,6 +1,6 @@
-# Geografie-Escape-Room V1.07 – Wädenswil
+# Geografie-Escape-Room V1.09 – Wädenswil
 Den ZIP-Inhalt mit index.html im Hauptverzeichnis auf GitHub Pages bereitstellen (main, /).
-Die Startdatei index.html enthält die Spielmodule, Three.js, STL und GeoJSON. Sie lädt die Kartenbilder aus assets/maps und assets/tutorial. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
+Die Startdatei index.html enthält die Spielmodule, Three.js, STL und GeoJSON. Sie lädt die Kartenbilder aus assets/maps, assets/tutorial und assets/waedenswil. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
 
 ## Modell
 Alle vier Räume zeigen das gleiche Gebiet mit unterschiedlichen Ebenen. Die Geometrie entsteht aus swissALTIRegio in LV95. Das 10-m-Raster wurde auf rund 25 m abgetastet. 324 × 473 Höhenpunkte, Überhöhung Faktor 1,6. waedenswil.stl wurde aus waedi-v102.json erzeugt. Dieses Raster wird bei STL-Ladefehlern verwendet. Das ältere Raster mit 4400 Punkten ist nur im Tutorial eine zusätzliche Reserve. Norden liegt beim Start hinten in Richtung Tür.
@@ -15,7 +15,7 @@ Persönlicher Spielername mit mindestens sechs Buchstaben. Im Tutorial mit M ode
 
 - Ein Klick auf das Relief setzt oder versetzt das aktuelle Namensschild. Mit T betrittst du das Gelände am anvisierten Punkt. WASD oder Pfeile bewegen dich. Augenhöhe 17 mm, Radius 2,2 mm und Geschwindigkeit 4 cm/s im virtuellen Raum.
 - Im Gelände aufs Relief klicken, um ein Schild zu setzen oder zu verschieben. R kehrt zum vorherigen Standort zurück. Esc gibt zusätzlich die Maus frei.
-- M öffnet die grosse Karte. In den drei Quizräumen setzt oder verschiebst du das Schild auch direkt mit einem Klick auf diese Karte. H wechselt zwischen Lernkarte, Luftbild und Profi-Ansicht. G blendet die Umgebung der Gemeinde Wädenswil ab. Auch Ziele ausserhalb der Gemeinde bleiben gültig.
+- M öffnet die grosse Karte. In den drei Quizräumen setzt oder verschiebst du das Schild auch direkt mit einem Klick auf diese Karte. H wechselt zwischen Lernkarte, Luftbild und Profi-Ansicht. G schaltet «Nur Wädenswil» am Tisch oder in der Karte ein und aus. Die Ansicht startet in jedem Raum mit der ganzen Karte. Die violette Linie zeigt die Gemeindegrenze. Schummerung und Zürichsee bleiben auf dem ganzen Relief sichtbar. Die Aufgaben und die Wertung bleiben gleich. Für Ziele ausserhalb der Gemeinde mit G wieder die ganze Karte einblenden. Auch Ziele ausserhalb der Gemeinde bleiben gültig.
 - Enter wertet das Schild aus. Grün zeigt die Lösung, Rot das Schild, die gestrichelte Linie den kürzesten Abstand. Mit M vergrössern. Nochmals Enter für die nächste Aufgabe oder den Abschluss.
 - Jede Runde erfordert alle Antworten. Unter 60 Prozent startet nach Bestätigung eine neue Runde. Es gibt keine zeitgesteuerte Türöffnung.
 - Level 1 umfasst Sihl, Meilibach, Reidbach und Aabach. 240 Punkte von 400.
@@ -73,3 +73,9 @@ https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2685-1234/s
 https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2695-1214/swissaltiregio_2695-1214_2056_5728.xyz.zip
 https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2695-1224/swissaltiregio_2695-1224_2056_5728.xyz.zip
 https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2695-1234/swissaltiregio_2695-1234_2056_5728.xyz.zip
+
+## Gemeindeansicht
+Die acht zugeschnittenen Karten stammen aus Grossrelief-heute-Waedenswil.zip. Das Gewässerbild des Exports ist leer. Ebene 3 nutzt deshalb die bestehende Gewässerkarte und in den Quizräumen die Gewässervektoren. see.png enthält die zusammenhängende Zürichseefläche aus assets/maps/3.png.
+
+## Interaktive Wandkarte
+In allen vier Räumen (0–3) rechts neben der Tür anklicken oder K drücken. Die Vorschau nutzt die lokale Landeskarte. Beim Näherkommen lädt der Online-Viewer. Vollansicht lädt den ursprünglichen Link mit allen Werkzeugen. Beim Wechsel zwischen den Ansichten wird der Ausschnitt zurückgesetzt. Zurück ins Labor erhält den Kartenstand im aktuellen Raum. Bei gesperrter Einbettung den Link zum neuen Tab nutzen. Internet erforderlich.

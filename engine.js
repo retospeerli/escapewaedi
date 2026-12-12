@@ -274,6 +274,72 @@ export class LabEngine {
     this.renderer.setAnimationLoop(now=>this.frame(now));
   }
 
+  installWallMap(){
+    const url='https://map.geo.admin.ch/#/map?lang=de&center=2690788.34,1228635.65&z=4.748&topic=ech&layers=ch.swisstopo.zeitreihen@year=1864,f;ch.bfs.gebaeude_wohnungs_register,f;ch.bav.haltestellen-oev,f;ch.swisstopo.swisstlm3d-wanderwege,f;ch.vbs.schiessanzeigen,f;ch.astra.wanderland-sperrungen_umleitungen,f&bgLayer=ch.swisstopo.pixelkarte-farbe';
+    const embed=url.replace('#/map?', '#/embed?');
+    const root=new THREE.Group();root.position.set(4.85,2.68,-ROOM+.21);
+    root.add(box(5.30,3.40,.12,mat(0x132634),0,0,0));
+    const preview=new THREE.TextureLoader().load('./assets/maps/2.png');
+    preview.colorSpace=THREE.SRGBColorSpace;preview.repeat.y=.385;preview.offset.y=.34;
+    const panel=new THREE.Mesh(new THREE.PlaneGeometry(5.12,2.88),new THREE.MeshBasicMaterial({map:preview,toneMapped:false}));
+    panel.position.set(0,.16,.065);root.add(panel);
+    const title=textPanel(5.12,.34,(c,w,h)=>{
+      c.fillStyle='#102935';c.fillRect(0,0,w,h);c.fillStyle='#acf7e0';
+      c.font='bold '+h*.6+'px sans-serif';c.textAlign='center';
+      c.fillText('map.geo.admin.ch    ·    Anklicken oder K drücken',w/2,h*.72,w*.96);
+    });
+    title.draw('K');title.mesh.position.set(0,-1.49,.067);root.add(title.mesh);
+    const host=document.createElement('section');host.className='wallMap';host.hidden=true;
+    host.innerHTML='<header><strong>Wädenswil · map.geo.admin.ch</strong><button class="variant">Vollansicht</button><a target="_blank" rel="noopener noreferrer">Im neuen Tab öffnen ↗</a><button class="back">Zurück ins Labor</button></header><iframe title="Interaktive Schweizer Landeskarte von Wädenswil" allowfullscreen></iframe>';
+    document.body.append(host);
+    const frame=host.querySelector('iframe'),back=host.querySelector('.back'),variant=host.querySelector('.variant');
+    host.querySelector('a').href=url;
+    let full=false,active=false;
+    variant.onclick=()=>{full=!full;frame.src=full?url:embed;variant.textContent=full?'Kompaktansicht':'Vollansicht';};
+    const open=()=>{
+      if(active||this.dialogOpen||this.state!=='playing'||this.terrain?.map?.isConnected)return;
+      active=true;this.dialogOpen=true;this.releaseMouse();
+      host.classList.add('focus');host.hidden=false;host.inert=false;
+      if(!frame.hasAttribute('src'))frame.src=embed;
+      back.focus();
+    };
+    const close=()=>{
+      if(!active)return;
+      active=false;host.hidden=true;host.inert=true;host.classList.remove('focus');
+      this.dialogOpen=false;this.syncHUD();this.captureMouse();
+    };
+    back.onclick=close;
+    const key=e=>{
+      if(e.repeat)return;
+      if(active&&(e.code==='Escape'||e.code==='KeyK')){e.preventDefault();close();}
+      else if(e.code==='KeyK'&&this.locked)open();
+    };
+    window.addEventListener('keydown',key);
+    this.register(root,{solid:false,interactive:true,onClick:open});
+    const view=new THREE.Matrix4(),px=new THREE.Matrix4(),plane=new THREE.Matrix4();
+    this.wallMedia={
+      get active(){return active;},
+      update:()=>{
+        if(active)return;
+        const camera=this.camera;
+        host.inert=true;
+        host.hidden=this.state!=='playing'||this.dialogOpen||!!this.walk||!!this.terrain?.map?.isConnected||camera.position.z>-2.1;
+        if(host.hidden)return;
+        // Project the same live iframe onto the screen in CSS pixels.
+        panel.updateWorldMatrix(true,false);camera.updateMatrixWorld();
+        plane.set(.004,0,0,-2.56,0,-.004,0,1.44,0,0,1,0,0,0,0,1);
+        const x=innerWidth/2,y=innerHeight/2;
+        px.set(x,0,0,x,0,-y,0,y,0,0,1,0,0,0,0,1);
+        view.copy(px).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(panel.matrixWorld).multiply(plane);
+        const m=view.elements;
+        if(m[15]<=0||Math.abs((m[12]+640*m[0]+360*m[4])/(m[15]+640*m[3]+360*m[7])-x)>innerWidth*1.5){host.hidden=true;return;}
+        if(!frame.hasAttribute('src'))frame.src=embed;
+        host.style.transform='matrix3d('+m.join(',')+')';
+      },
+      powerOff:()=>{host.hidden=true;},
+      dispose:()=>{window.removeEventListener('keydown',key);host.remove();if(active)this.dialogOpen=false;}
+    };
+  }
   buildRoom() {
     const room=new THREE.Group(); this.scene.add(room);
     this.roomHalf=ROOM; this.doorShiftZ=0;
@@ -535,6 +601,7 @@ export class LabEngine {
     this.interactionNoticeClose?.(false);
     this.leaveRide();this.rideTargets.clear();
     this.cancelPointer(); this.falling.clear(); this.rotations.clear(); this.setTask(null,'');
+    this.wallMedia?.dispose();this.wallMedia=null;
     this.levelCleanup?.();this.levelCleanup=null;this.levelUpdate=null;this.clearOptics();
     this.objects.clear();this.solids.clear();this.furniture.length=0;this.furnitureParts.length=0;this.setMainTableSize();this.setMainTableVisible(true);this.setPlanetariumMode(false);this.interactionReach=REACH;
     const geometries=new Set(),materials=new Set(),textures=new Set();
@@ -1233,6 +1300,7 @@ export class LabEngine {
     if(this.state==='transitioning'&&now-this.transitionAt>=FADE_MS){this.state='won';this.onWin();}
     if(this.ride)this.updateRideCamera(); // nach der Modellbewegung, ohne Frame-Verzögerung
     this.syncOptics();
-    if(!this.terrain?.map?.isConnected)this.renderer.render(this.scene,this.camera);
+    this.wallMedia?.update();
+    if(!this.wallMedia?.active&&!this.terrain?.map?.isConnected)this.renderer.render(this.scene,this.camera);
   }
 }

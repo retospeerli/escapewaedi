@@ -1,6 +1,6 @@
-import { mapping, score } from './geo-quiz.js?v=107';
-import { THREE as T, TABLE, box } from './engine.js?v=107';
-import { loadRelief } from './relief-loader.js?v=107';
+import { mapping, score } from './geo-quiz.js?v=109';
+import { THREE as T, TABLE, box } from './engine.js?v=109';
+import { loadRelief } from './relief-loader.js?v=109';
 
 // Private Kapselung der Originalmodule des Kartenprojektors v5.10
 const modules = {};
@@ -1588,6 +1588,20 @@ function tableKeys(engine,p,controls){
       ctx.font='bold 70px sans-serif';ctx.fillText(labels[id],256,174,480);tex.needsUpdate=true;
     };
   });
+  const strip=document.createElement('canvas');strip.width=1536;strip.height=144;
+  const ctx=strip.getContext('2d'),tex=new T.CanvasTexture(strip);
+  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+  const key=new T.Mesh(new T.PlaneGeometry(1.96,.145),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
+  key.rotation.x=-Math.PI/2;key.position.set(0,TABLE.y+.035,1.91);
+  engine.register(key,{interactive:true,solid:false,onClick:()=>p.toggleArea()});
+  let last;
+  keys.push(()=>{
+    if(last===p.localOnly)return;
+    last=p.localOnly;
+    ctx.fillStyle=last?'#80ebce':'#17394c';ctx.fillRect(0,0,1536,144);
+    ctx.fillStyle=last?'#082934':'white';ctx.font='bold 86px sans-serif';ctx.textAlign='center';
+    ctx.fillText('G    Nur Wädenswil    ·    '+(last?'AN':'AUS'),768,100);tex.needsUpdate=true;
+  });
   p.syncKeys=()=>keys.forEach(draw=>draw());p.syncKeys();
 }
 async function read(url,signal){
@@ -1617,6 +1631,27 @@ export class ProjectorEngine {
       return old;
     });
     this.render();
+  }
+  async loadArea(ids){
+    const mask=await (await read('./assets/maps/gemeinde.geojson',this.signal)).json();
+    const [w,s,e,n]=this.layout.bbox_lv95;
+    this.outline=new Path2D();
+    drawVector(this.outline,mask,([x,y])=>[(x-w)*1200/(e-w),(n-y)*1754/(n-s)]);
+    await Promise.all(['see',...ids.filter(i=>i!==0&&i!==3)].map(id=>
+      this.loadRaster('area'+id,'./assets/waedenswil/'+id+'.png')));
+    this.localOnly=false;
+  }
+  bindArea(dialog){
+    const b=document.createElement('button');
+    b.className='area secondary';b.onclick=()=>this.toggleArea();
+    dialog.querySelector('.choices').before(b);this.areaButton=b;this.updateArea();
+  }
+  updateArea(){
+    this.areaButton.textContent='G · Nur Wädenswil · '+(this.localOnly?'AN':'AUS');
+    this.areaButton.setAttribute('aria-pressed',String(this.localOnly));
+  }
+  toggleArea(){
+    this.localOnly=!this.localOnly;this.updateArea();this.render();
   }
   async loadLayout(url){this.layout=core.parseLayoutCsv(await (await read(url,this.signal)).text());return this.layout;}
   async loadRaster(id,url){
@@ -1659,13 +1694,19 @@ export class ProjectorEngine {
   render(){
     const c=this.canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,1200,1754);
     this.active.add(0);this.active.add(3);this.syncKeys?.();
+    // Die Basis bleibt auch ausserhalb der Gemeinde erhalten.
+    this.painters.get(0)?.(c);
+    this.painters.get('areasee')?.(c);
+    c.save();
+    if(this.localOnly)c.clip(this.outline,'evenodd');
     for(const id of [1,2,0,6,9,4,5,8,3,7])if(this.active.has(id)){
       if(this.overlay&&id===8)c.globalAlpha=.35;
       if(this.overlay&&id===9)c.globalAlpha=.63;
       if(this.overlay&&id===6)c.globalAlpha=.65;
       if(id===0&&(this.active.has(1)||this.active.has(2)))c.globalAlpha=.36;
       c.save();
-      if(this.painters.has(id))this.painters.get(id)(c);
+      const layer=this.localOnly?this.painters.get('area'+id):null;
+      (layer||this.painters.get(id))?.(c);
 
       c.restore();c.globalAlpha=1;
     }
@@ -1676,13 +1717,16 @@ export class ProjectorEngine {
       }
       c.restore();
     }
+    this.references?.(c);
+    c.restore();
+    if(this.localOnly){
+      c.save();c.lineJoin='round';c.strokeStyle='white';c.lineWidth=9;c.stroke(this.outline);
+      c.lineWidth=5;c.strokeStyle='#623587';c.stroke(this.outline);c.restore();
+    }
     if(this.code&&this.active.has(3)){
       c.save();c.translate(865,282);c.rotate(.52);
       c.fillStyle='#093b64';c.font='bold 74px sans-serif';c.textAlign='center';
       c.fillText('ZÜRICHSEE',0,0);c.restore();
-    }
-    if(this.active.has0&&!this.active.has(1)&&!this.active.has(2)){
-      c.save();c.globalCompositeOperation='multiply';c.fillStyle=this.active.size===1?'#bdd3bf':'#e0e6d9';c.fillRect(0,0,1200,1754);c.restore();
     }
     this.overlay?.(c);this.texture.needsUpdate=true;
   }
@@ -1709,14 +1753,14 @@ function drawVector(ctx,g,xy){
 }
 async function prepareQuiz(engine,projector,config,signal,hint){
   const {targets,answerLayers,minimum,tolerance}=config;
-  const [water,places,traffic,mask]=await Promise.all(['wasser','orte','verkehr','gemeinde'].map(async name=>
+  const [water,places,traffic]=await Promise.all(['wasser','orte','verkehr'].map(async name=>
     (await read('./assets/maps/'+name+'.geojson',signal)).json()));
   signal.throwIfAborted();
   const relief=projector.relief,bbox=projector.layout.bbox_lv95;
   const geo=mapping(relief.root,relief.size,bbox);
   const [w,s,e,n]=bbox;
   const xy=([E,N])=>[(E-w)*1200/(e-w),(n-N)*1754/(n-s)];
-  const outline=new Path2D();drawVector(outline,mask,xy);
+
   const network=roads.read(traffic);
   const streams=water.features.map(f=>({name:f.properties.name,geometry:f.geometry}));
   const raster=projector.painters.get(3);
@@ -1733,7 +1777,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     return {...t,geometry:{type:'FeatureCollection',features}};
   });
   let previous;
-  let index=0,total=0,pin=null,result=null,masked=false,done=false;
+  let index=0,total=0,pin=null,result=null,done=false;
   const current=()=>tasks[index];
   // Die Lernkarte zeigt vergleichbare Objekte gleichwertig. Erst die Abgabe markiert das Ziel.
   const modes=['Lernkarte','Luftbild','Profi'];
@@ -1746,6 +1790,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     <button class="submit"></button><button class="switch secondary"></button><div class="choices"></div>
     <button class="back secondary">Zurück zum Relief · M</button></aside>`;
   document.body.append(dlg);
+  projector.bindArea(dlg);
   const ui=q=>dlg.querySelector(q);
   const map=projector.canvas;
   const locked=id=>!!result||done||!config.allowed.includes(id)||id===0||id===3;
@@ -1868,13 +1913,8 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     }else info=engine.walk?'WASD gehen · Klick setzt das Schild · R zurück':'Klick aufs Relief setzt das Schild · M Karte · T Gelände · H Ansicht';
     hint((index+1)+'/'+tasks.length+' · '+(current().label||current().name)+' · '+(result?'Auswertung':modes[mode])+' · '+total.toFixed(1)+' / '+minimum+' nötig\n'+(!result&&!pin&&!engine.walk&&mode!==2?config.clues[index]+'\n':'')+info);
   };
+  projector.references=references;
   projector.overlay=c=>{
-    references(c);
-    if(masked){
-      c.save();const shade=new Path2D();shade.rect(0,0,1200,1754);shade.addPath(outline);
-      c.fillStyle='rgba(17,39,57,.62)';c.fill(shade,'evenodd');
-      c.lineWidth=5;c.strokeStyle='#613589';c.stroke(outline);c.restore();
-    }
     if(result){
       c.save();c.lineJoin=c.lineCap='round';c.beginPath();drawVector(c,current().geometry,xy);
       if(config.theme===2){c.fillStyle='rgba(0,181,109,.64)';c.fill('evenodd');}
@@ -1919,7 +1959,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       if(/^(Digit|Numpad)[0-9]$/.test(key)){select(Number(key.at(-1)));return;}
       if(key==='KeyM'){if(dlg.open)closeAtlas();else openAtlas();return;}
       if(key==='KeyH'){changeMode();return;}
-      if(key==='KeyG'){masked=!masked;projector.render();return;}
+      if(key==='KeyG'){projector.toggleArea();return;}
       if(done||!['Enter','NumpadEnter'].includes(key))return;
       if(!result){
         if(!pin)return status();
@@ -1939,8 +1979,9 @@ export function buildMapRoom(engine,config){
   const {title,task,layers,isQuiz,code,layout,sources}=config;
   const abort=new AbortController(),signal=abort.signal;
   let projector,relief,quiz,tour;
+  engine.installWallMap();
   engine.sign.draw(title.toUpperCase());
-  engine.setMainTableSize(2.06,3.72);engine.interactionReach=5;
+  engine.setMainTableSize(2.06,4);engine.interactionReach=5;
   engine.camera.position.set(0,1.7,2.73);engine.pitch=-.39;engine.applyView();
   const hint=s=>engine.setTask(isQuiz?'lab':1,s);
   hint('Kartentisch wird vorbereitet …');
@@ -1991,6 +2032,7 @@ export function buildMapRoom(engine,config){
       if(/\.geojson$/i.test(url))await projector.loadGeoJSON(id,url);
       else await projector.loadRaster(id,url);
     }));
+    await projector.loadArea(config.allowed||order);
     signal.throwIfAborted();projector.render();
     if(isQuiz)quiz=await prepareQuiz(engine,projector,config,signal,hint);
     else {

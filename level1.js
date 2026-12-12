@@ -1,4 +1,4 @@
-import { buildMapRoom } from './projector-engine.js?v=107';
+import { buildMapRoom } from './projector-engine.js?v=109';
 
 export const INSTRUCTIONS = 'Markiere eine beliebige Stelle auf dem gesuchten Gewässer. Der gesamte Verlauf im Ausschnitt zählt. Klicke aufs Relief oder auf die Karte (M), um das Namensschild zu setzen. Mit T betrittst du das Gelände. Enter prüft, R bringt dich zurück. Du brauchst 240 von 400 Punkten.';
 export const PLACEHOLDER = false;
@@ -9,7 +9,7 @@ export function buildLevel(engine) {
     allowed:[0,3,1,7,9], layers:[0,3,7,9], answerLayers:[0,3,7],
     minimum:240, tolerance:500,
     targets:[{"name": "Sihl"}, {"name": "Meilibach"}, {"name": "Reidbach"}, {"name": "Aabach"}],
-    layout:'./assets/maps/layout.csv?v=107',
+    layout:'./assets/maps/layout.csv?v=109',
     sources:['./assets/reliefs/waedenswil.stl','./assets/reliefs/waedi-v102.json']
   });
 }
