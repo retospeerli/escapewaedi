@@ -23,7 +23,17 @@ for(const f of read('wasser').features){
  assert.equal(f.geometry.type,'LineString');
  for(const i of [0,Math.floor(l.length/2),l.length-1])assert.equal(score(l[i],f).points,100);
 }
-for(const f of read('orte').features)assert.equal(score(f.geometry.coordinates,f).distance,0);
+const towns=read('orte').features;
+for(const f of towns){
+ if(f.geometry.type==='Point')assert.equal(score(f.geometry.coordinates,f).distance,0);
+ else assert.equal(score(f.geometry.coordinates[0][0],f).distance,0);
+}
+for(const [name,pos] of [['Wädenswil',[2693002,1231740]],['Hütten',[2692829,1225679]],['Schönenberg ZH',[2691342,1227780]]]){
+ const target=towns.find(f=>f.properties.name===name);
+ assert.equal(target.geometry.type,'Polygon');
+ assert.equal(score(pos,target).points,100);
+ assert.equal(score([2694090,1233420],target).points,0);
+}
 for(const f of read('verkehr').features)assert(['Autobahn','6m Strasse','8m Strasse','10m Strasse'].includes(f.properties.objektart));
 for(let i=1;i<=3;i++)assert.equal(levelFromCode(codeForLevel(i,'MUSTER'),'MUSTER'),i);
 console.log('LV95, Geometrien, Schwellenwerte, Kartendaten und Vigenère geprüft.');

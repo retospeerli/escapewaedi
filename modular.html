@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#10171d">
-  <title>Geografie-Escape-Room V1.04</title>
+  <title>Geografie-Escape-Room V1.07</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; --ink:#e8f2f4; --muted:#a6bac1; --accent:#84e6d3; }
     * { box-sizing:border-box; }
@@ -96,7 +96,28 @@
     @media (max-width:760px) { #taskBanner { top:58px; width:calc(100% - 24px); } }
     @media (max-width:620px) { .forms { grid-template-columns:1fr; } }
   #taskText { white-space:pre-line; }
-  </style>
+  .atlas{width:min(96vw,1100px);height:94dvh;max-height:none;max-width:none;box-sizing:border-box;padding:14px;border:1px solid #48616a;border-radius:18px;background:#11232d;color:#f1f6f8}
+.atlas[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,32%);gap:18px;align-items:center}
+.atlas::backdrop{background:#06101bea}
+.atlas .sheet{height:100%;width:100%;display:grid;place-items:center;min-height:0;overflow:hidden;background:#0b1821;border-radius:10px}
+.atlas canvas{width:min(100%,calc((94dvh - 32px)*.684));height:auto;display:block}
+.atlas aside{max-height:100%;overflow:auto;padding:10px;line-height:1.4}
+.atlas b{font-size:.76rem;letter-spacing:.12em;color:#84e6d3}
+.atlas h2{margin-top:12px}
+.atlas .legend{color:#c4d6dc}
+.atlas .notice{padding:12px;background:#223b47;border-radius:8px}
+.atlas button{display:block;width:100%;margin-top:8px}
+.atlas button:disabled{opacity:.45;cursor:default}
+@media(max-width:650px){.atlas[open]{display:block;overflow:auto}.atlas .sheet{height:auto}.atlas canvas{width:min(100%,40vh)}.atlas aside{max-height:none}}
+.tour progress{display:block;width:100%;height:9px;margin:6px 0;accent-color:#84e6d3}
+.tour .clue{font-size:.93rem;margin:10px 0;min-height:3em}
+.tour .choices button{display:grid;grid-template-columns:1.6em 1fr 1em;gap:6px;text-align:left;align-items:center;background:#213846;color:#fff;padding:5px 9px;margin:3px 0;font-size:.92rem}
+.tour .choices button[aria-pressed=true]{background:#84e6d3;color:#102724}
+.tour .choices button:hover{border-color:#84e6d3}
+.tour kbd{background:#0d202c;color:white;text-align:center;border-radius:4px;padding:2px}
+.tour button{padding:7px}.tour aside{box-sizing:border-box}
+.tour .mix[aria-pressed=true]{color:#84e6d3;border-color:#84e6d3}
+</style>
   <!-- Feste Three.js-Version; die Ego-Steuerung ist in engine.js implementiert. -->
   <script type="importmap">
     { "imports": {
@@ -106,7 +127,7 @@
   </script>
 </head>
 <body>
-  <small style="position:fixed;bottom:6px;left:12px;color:white;text-shadow:0 1px 4px black;z-index:8;pointer-events:none">Wädenswil · Karten © swisstopo · M Karte · R zurück · Enter prüfen</small>
+  <small style="position:fixed;bottom:6px;left:12px;color:white;text-shadow:0 1px 4px black;z-index:8;pointer-events:none">Wädenswil · Karten © swisstopo · M Karte · H Ansicht · Enter prüfen</small>
   <main id="viewport" aria-label="Interaktives 3D-Geografie-Labor"></main>
   <div id="crosshair" aria-hidden="true" hidden>
     <svg class="aim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 3v5m0 8v5M3 12h5m8 0h5"/><circle cx="12" cy="12" r=".7" fill="currentColor" stroke="none"/></svg>
@@ -124,9 +145,9 @@
 
   <section class="overlay" id="start" aria-labelledby="startTitle">
     <div class="panel start-panel">
-      <div class="tag">V1.04 · Wädenswil · Tutorial + 3 Labore</div>
+      <div class="tag">V1.07 · Wädenswil · Tutorial + 3 Labore</div>
       <h1 id="startTitle">Geografie-<br>Escape-Room</h1>
-      <p class="muted">Erkunde das Relief von Wädenswil. Mit M öffnest und schliesst du die grosse Karte. Löse zuerst das Tutorial. Finde Gewässer, Ortszentren und Verkehrswege. Ab 60 % der Punkte öffnet sich die Tür.</p>
+      <p class="muted">Erkunde das Relief von Wädenswil. Mit M öffnest du die grosse Karte. Im Quiz kannst du direkt darauf klicken. Löse zuerst das Tutorial. Finde Gewässer, Siedlungen und Verkehrswege. Ab 60 % der Punkte öffnet sich die Tür.</p>
       <div id="preview" hidden>
         <strong>Reliefvorschau · Spielstart und Login folgen im nächsten Ausbauschritt.</strong>
         <label for="modelFile">Lokale Datei wählen · GLB, STL oder Höhenraster</label>
@@ -160,13 +181,13 @@
       <div class="tag" id="instructionLevel"></div>
       <h2 id="instructionTitle">Dein Forschungsauftrag</h2>
       <p id="instructionIntro">Beobachte genau, stelle Vermutungen auf und überprüfe sie durch eigene Experimente.</p>
-      <p class="muted">M Karte · G Gemeinde im Quiz · Rot zeigt deine Nadel, Grün die Lösung. Bei 500 m Abstand gibt es 0 Punkte.</p>
+      <p class="muted">M Karte · T Gelände · H Ansicht · G Gemeindegrenze · Klicke aufs Relief, um dein Schild zu setzen.</p>
       <ul>
         <li><strong>Maus:</strong> Umsehen und mit dem Fadenkreuz zielen.</li>
         <li><strong>Pfeiltasten / WASD:</strong> Vorwärts, rückwärts und seitwärts gehen.</li>
-        <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">2,40</span> m), ziele im Tutorial auf das Relief und klicke für die Code-Eingabe.</li>
+        <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">5,00</span> m), klicke im Tutorial auf das Relief für die Kartenliste und später für die Türfrage.</li>
         <li><strong>Ausgang:</strong> Wenn die Tür offen ist, gehe selbst hindurch. Erst dann erhältst du deinen nächsten Code.</li>
-        <li><strong>Am Kartentisch</strong> Im Tutorial schaltest du mit 1–9 Kartenebenen. Im Quiz erscheinen die Lösungen erst nach der Abgabe.</li>
+        <li><strong>Am Kartentisch</strong> Im Tutorial probierst du mit 1–9 und 0 alle zehn Ebenen aus. Im Quiz erscheinen die Lösungen erst nach der Abgabe.</li>
         <li><strong>Esc:</strong> Maus freigeben, etwa für «Raum zurücksetzen». Ins Labor klicken, um weiterzuforschen.</li>
       </ul>
       <p class="muted">Notiere nach jedem Labor den neuen Code zusammen mit deinem Spielernamen und der Levelnummer.</p>
@@ -223,7 +244,7 @@
       const status=$('previewStatus');
       try {
         const [T,{loadRelief},{OrbitControls}]=await Promise.all([
-          import('three'),import('./relief-loader.js?v=103'),import('three/addons/controls/OrbitControls.js')
+          import('three'),import('./relief-loader.js?v=107'),import('three/addons/controls/OrbitControls.js')
         ]);
         const picker=$('modelFile'), dialog=$('viewer');
         let renderer, controls, relief, revision=0;
@@ -278,9 +299,9 @@
       // Startsequenz (wichtig für Pointer Lock und Audio nach einem Benutzerklick).
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
-        import('./crypto.js?v=103'), import('./engine.js?v=103'),
-        import('./level0.js?v=103'), import('./level1.js?v=103'), import('./level2.js?v=103'),
-        import('./level3.js?v=103')
+        import('./crypto.js?v=107'), import('./engine.js?v=107'),
+        import('./level0.js?v=107'), import('./level1.js?v=107'), import('./level2.js?v=107'),
+        import('./level3.js?v=107')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {
@@ -396,7 +417,7 @@
         pendingBlack=fromBlack; player = name; level = number;
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial':`Labor ${level} von ${LEVEL_COUNT}`;
 
-        $('reachValue').textContent="2,40";
+        $('reachValue').textContent="5,00";
         $('instructionIntro').textContent=levelModules[number].INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
 
         show('instructions'); $('go').focus();
@@ -471,7 +492,7 @@
       $('doorForm').addEventListener('submit',e=>{
         e.preventDefault(); if(!activeCode)return;
         if(activeCode.submit($('doorCode').value)){activeCode=null;show(null);engine.captureMouse();}
-        else {$('doorError').textContent=activeCode.numeric?'Der Code stimmt noch nicht. Prüfe deine Beobachtungen und versuche es erneut.':'Der Code stimmt noch nicht. Schau nochmals auf den Kartentisch.';$('doorCode').select();}
+        else {$('doorError').textContent=activeCode.numeric?'Der Code stimmt noch nicht. Prüfe deine Beobachtungen und versuche es erneut.':'Der Code stimmt noch nicht. Schau nochmals auf die Gewässerkarte mit Taste 3.';$('doorCode').select();}
       });
       function closeCode(){if(!activeCode)return;const request=activeCode;activeCode=null;show(null);request.cancel();}
       $('doorCancel').addEventListener('click',closeCode);

@@ -1,14 +1,15 @@
-import { buildMapRoom } from './projector-engine.js?v=103';
+import { buildMapRoom } from './projector-engine.js?v=107';
 
-export const INSTRUCTIONS = 'Suche die Ortszentren von Wädenswil, Schönenberg und Hütten. Gewertet wird der amtliche Ortspunkt. Klicke aufs Relief. Gehe mit WASD und setze per Klick eine Nadel. Enter prüft, R bringt dich zurück. Du brauchst 180 von 300 Punkten.';
+export const INSTRUCTIONS = 'Finde die Siedlungen Wädenswil, Schönenberg und Hütten. Überall innerhalb der richtigen Ortsfläche erhältst du 100 Punkte. Klicke aufs Relief oder auf die Karte (M), um das Namensschild zu setzen. Mit T betrittst du das Gelände. Enter prüft, R bringt dich zurück. Du brauchst 180 von 300 Punkten.';
 export const PLACEHOLDER = false;
 export function buildLevel(engine) {
   buildMapRoom(engine, {
     title:'Ortschaften', task:INSTRUCTIONS, isQuiz:true,
-    layers:[9], answerLayers:[9, 6, 7],
+    theme:2, clues:["Die grösste zusammenhängende Siedlung liegt direkt am Zürichsee.", "Suche das Dorf im Hügelland südwestlich der Stadt und nördlich der Sihl.", "Das südlichste der drei Dörfer liegt zwischen Hüttnersee und Sihl."],
+    allowed:[0,3,1,4,5,6,8,9], layers:[0,3,6,8,9], answerLayers:[0,3,6],
     minimum:180, tolerance:500,
     targets:[{"name": "Wädenswil"}, {"name": "Schönenberg ZH"}, {"name": "Hütten"}],
-    layout:'./assets/maps/layout.csv?v=103',
+    layout:'./assets/maps/layout.csv?v=107',
     sources:['./assets/reliefs/waedenswil.stl','./assets/reliefs/waedi-v102.json']
   });
 }

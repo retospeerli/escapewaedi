@@ -773,19 +773,38 @@ export class LabEngine {
     }
     c.copy(h.point);c.y=floor+w.eye;
   }
-  placePin(){
-    const hit=this.aimGround();
+  placePin(hit=this.aimGround()){
+    // Auch am senkrechten Sockel steht das Schild auf der Geländeoberfläche.
+    if(hit){
+      const {root,size}=this.terrain.relief;
+      const p=root.worldToLocal(hit.point.clone());
+      p.x=clamp(p.x,-size.width/2+.00001,size.width/2-.00001);
+      p.z=clamp(p.z,-size.depth/2+.00001,size.depth/2-.00001);
+      p.y=size.height+.2;
+      hit=this.groundHit(root.localToWorld(p),v(0,-1,0));
+    }
     if(!hit||hit.point.y<=this.terrain.relief.root.position.y+.00001)
       return this.setTask('lab','Ziele auf das Gelände unter dir. Mit R kehrst du zurück.');
     if(!this.pin){
-      const pin=new THREE.Group(),red=new THREE.MeshBasicMaterial({color:0xff324c});
-      const stem=new THREE.Mesh(new THREE.CylinderGeometry(.00028,.00010,.006,10),new THREE.MeshStandardMaterial({color:0x292938}));
-      const head=new THREE.Mesh(new THREE.SphereGeometry(.00135,20,12),red);
-      stem.position.y=.003;head.position.y=.0065;pin.add(stem,head);
+      const pin=new THREE.Group(), canvas=document.createElement('canvas');
+      canvas.width=1024;canvas.height=240;
+      const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+      const stem=new THREE.Mesh(new THREE.CylinderGeometry(.00041,.00029,.011,10),new THREE.MeshStandardMaterial({color:0x543d25}));
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(.034,.008),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));
+      const board=new THREE.Mesh(new THREE.BoxGeometry(.0345,.0085,.00065),new THREE.MeshStandardMaterial({color:0x482f19}));
+      face.position.z=.00034;board.add(face);board.position.y=.014;stem.position.y=.0055;pin.add(stem,board);
       pin.traverse(o=>o.raycast=()=>{});
       this.pin=this.add(pin,{solid:false});
+      pin.write=name=>{
+        const c=canvas.getContext('2d');c.fillStyle='#fff6dc';c.fillRect(0,0,1024,240);
+        c.fillStyle='#97243b';c.fillRect(12,12,1000,216);
+        c.fillStyle='white';c.font='bold 150px sans-serif';c.textAlign='center';c.textBaseline='middle';
+        c.fillText(name,512,130,944);tex.needsUpdate=true;
+      };
+      this.setUpdate(()=>{if(pin.visible)board.lookAt(this.camera.position);});
     }
-    this.pin.visible=true;this.pin.position.copy(hit.point);this.pin.scale.setScalar(1);
+    this.pin.write(this.terrain.signName());
+    this.pin.visible=true;this.pin.position.copy(hit.point);this.pin.scale.setScalar(this.walk?1:10);
     this.terrain.onPin(hit.point.clone());
   }
   leaveTerrain(){
@@ -1214,6 +1233,6 @@ export class LabEngine {
     if(this.state==='transitioning'&&now-this.transitionAt>=FADE_MS){this.state='won';this.onWin();}
     if(this.ride)this.updateRideCamera(); // nach der Modellbewegung, ohne Frame-Verzögerung
     this.syncOptics();
-    this.renderer.render(this.scene,this.camera);
+    if(!this.terrain?.map?.isConnected)this.renderer.render(this.scene,this.camera);
   }
 }

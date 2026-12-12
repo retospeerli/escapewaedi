@@ -1,6 +1,6 @@
-import { mapping, score } from './geo-quiz.js?v=103';
-import { THREE as T, TABLE, box } from './engine.js?v=103';
-import { loadRelief } from './relief-loader.js?v=103';
+import { mapping, score } from './geo-quiz.js?v=107';
+import { THREE as T, TABLE, box } from './engine.js?v=107';
+import { loadRelief } from './relief-loader.js?v=107';
 
 // Private Kapselung der Originalmodule des Kartenprojektors v5.10
 const modules = {};
@@ -1562,8 +1562,34 @@ root.GrossreliefRoads={VERSION,roadClass,classify,read,paint,canvas};
 })(modules);
 
 const {GrossreliefCore:core,GrossreliefRoads:roads,GrossreliefHydro:hydro}=modules;
-const labels=['','Luftbild','Landeskarte','Gewässer','Strassen','Gemeindegrenzen','Gebäude','Namen','Wald','Schummerung'];
-const localMaps=Object.fromEntries(labels.slice(1).map((_,i)=>[i+1,'./assets/maps/'+(i+1)+'.png']));
+const labels=['Schummerung','Luftbild','Landeskarte','Gewässer','Verkehrswege','Grenzen','Siedlungen','Ortschaften','Bauten','Wald'];
+const localMaps=Object.fromEntries(labels.map((_,i)=>[i,i===0?'./assets/maps/9.png':i===3?'./assets/maps/3.png':'./assets/tutorial/'+i+'.png']));
+const order=[1,2,3,4,5,6,7,8,9,0];
+function tableKeys(engine,p,controls){
+  const keys=order.map((id,i)=>{
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=224;
+    const ctx=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);
+    tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+    const cap=new T.Mesh(new T.BoxGeometry(.375,.036,.17),new T.MeshStandardMaterial({color:0x142633}));
+    cap.position.set((i%5-2)*.397,TABLE.y+.02,1.535+.199*Math.floor(i/5));
+    const face=new T.Mesh(new T.PlaneGeometry(.373,.168),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
+    face.rotation.x=-Math.PI/2;face.position.y=.0182;cap.add(face);
+    engine.register(cap,{interactive:true,solid:false,onClick:()=>controls.select(id)});
+    let last;
+    return ()=>{
+      const locked=id!==0&&id!==3&&controls.locked(id),on=p.active.has(id),seen=controls.seen?.has(id);
+      const state=[locked,on,seen].join();
+      if(state===last)return;
+      last=state;
+      ctx.fillStyle=locked?'#303944':on?'#80ebce':'#17394c';ctx.fillRect(0,0,512,224);
+      ctx.fillStyle=locked?'#adb6c0':on?'#082934':'white';ctx.textAlign='center';
+      ctx.font='bold 48px sans-serif';
+      ctx.fillText(id+'   '+(locked?'GESPERRT':id===0||id===3?'BASIS':on?'AN':'AUS')+(seen?'  ✓':''),256,75,470);
+      ctx.font='bold 70px sans-serif';ctx.fillText(labels[id],256,174,480);tex.needsUpdate=true;
+    };
+  });
+  p.syncKeys=()=>keys.forEach(draw=>draw());p.syncKeys();
+}
 async function read(url,signal){
   const r=await fetch(new URL(url,import.meta.url),{signal});
   if(!r.ok)throw Error(url+' HTTP '+r.status);
@@ -1632,20 +1658,31 @@ export class ProjectorEngine {
   toggleLayer(id){this.setLayer(id,!this.active.has(id));}
   render(){
     const c=this.canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,1200,1754);
-    for(const id of [1,2,9,8,5,6,4,3,7])if(this.active.has(id)){
-      if(id===9&&(this.active.has(1)||this.active.has(2)))c.globalAlpha=.36;
+    this.active.add(0);this.active.add(3);this.syncKeys?.();
+    for(const id of [1,2,0,6,9,4,5,8,3,7])if(this.active.has(id)){
+      if(this.overlay&&id===8)c.globalAlpha=.35;
+      if(this.overlay&&id===9)c.globalAlpha=.63;
+      if(this.overlay&&id===6)c.globalAlpha=.65;
+      if(id===0&&(this.active.has(1)||this.active.has(2)))c.globalAlpha=.36;
       c.save();
       if(this.painters.has(id))this.painters.get(id)(c);
 
       c.restore();c.globalAlpha=1;
+    }
+    if(this.code&&this.active.has(7)){
+      c.save();c.font='bold 38px sans-serif';c.lineWidth=9;c.textAlign='center';c.strokeStyle='white';c.fillStyle='#16344b';
+      for(const [name,x,y] of [['Wädenswil',768,520],['Hütten',690,1420],['Schönenberg',468,1105]]){
+        c.strokeText(name,x,y);c.fillText(name,x,y);
+      }
+      c.restore();
     }
     if(this.code&&this.active.has(3)){
       c.save();c.translate(865,282);c.rotate(.52);
       c.fillStyle='#093b64';c.font='bold 74px sans-serif';c.textAlign='center';
       c.fillText('ZÜRICHSEE',0,0);c.restore();
     }
-    if(this.active.size===1&&this.active.has(9)){
-      c.save();c.globalCompositeOperation='multiply';c.fillStyle='#bdd3bf';c.fillRect(0,0,1200,1754);c.restore();
+    if(this.active.has0&&!this.active.has(1)&&!this.active.has(2)){
+      c.save();c.globalCompositeOperation='multiply';c.fillStyle=this.active.size===1?'#bdd3bf':'#e0e6d9';c.fillRect(0,0,1200,1754);c.restore();
     }
     this.overlay?.(c);this.texture.needsUpdate=true;
   }
@@ -1695,21 +1732,144 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     if(!features.length)throw Error('Keine Geometrie für '+t.name);
     return {...t,geometry:{type:'FeatureCollection',features}};
   });
+  let previous;
   let index=0,total=0,pin=null,result=null,masked=false,done=false;
   const current=()=>tasks[index];
+  // Die Lernkarte zeigt vergleichbare Objekte gleichwertig. Erst die Abgabe markiert das Ziel.
+  const modes=['Lernkarte','Luftbild','Profi'];
+  let mode=0;
+  const areas=places.features.filter(f=>f.properties.kind==='Ort');
+  const dlg=document.createElement('dialog');
+  dlg.className='atlas tour quiz';
+  dlg.innerHTML=`<div class="sheet"></div><aside><b>WÄDENSWIL · NORDEN OBEN</b>
+    <h2></h2><p class="clue"></p><p class="legend"></p><p class="notice" aria-live="polite"></p>
+    <button class="submit"></button><button class="switch secondary"></button><div class="choices"></div>
+    <button class="back secondary">Zurück zum Relief · M</button></aside>`;
+  document.body.append(dlg);
+  const ui=q=>dlg.querySelector(q);
+  const map=projector.canvas;
+  const locked=id=>!!result||done||!config.allowed.includes(id)||id===0||id===3;
+  function select(id){
+    if(locked(id))return;
+    if(projector.active.has(id))projector.active.delete(id);
+    else projector.active.add(id);
+    projector.render();status();
+  }
+  const switches=order.map(id=>{
+    const b=document.createElement('button');
+    b.innerHTML='<kbd>'+id+'</kbd><span>'+labels[id]+'</span><strong></strong>';
+    b.onclick=()=>select(id);ui('.choices').append(b);return b;
+  });
+  const modeLayers=()=>mode===0?config.layers:mode===1?[0,3,1]:[0,3];
+  const label=(c,text,point,colour='#233643')=>{
+    const [x,y]=xy(point);
+    c.save();c.font='bold 31px sans-serif';c.textAlign='center';c.lineWidth=8;c.lineJoin='round';
+    c.strokeStyle='#ffffffed';c.strokeText(text,x,y);c.fillStyle=colour;c.fillText(text,x,y);c.restore();
+  };
+  function references(c){
+    if(!result&&mode!==0)return;
+    c.save();c.lineJoin=c.lineCap='round';
+    if(config.theme===1){
+      for(const river of streams){
+        c.beginPath();drawVector(c,river.geometry,xy);
+        c.strokeStyle='white';c.lineWidth=13;c.stroke();c.strokeStyle='#0363bf';c.lineWidth=8;c.stroke();
+      }
+    }
+    if(config.theme===2&&(result||projector.active.has(6))){
+      for(const area of areas){
+        c.beginPath();drawVector(c,area.geometry,xy);
+        c.fillStyle='rgba(255,159,47,.48)';c.fill('evenodd');c.strokeStyle='#93440e';c.lineWidth=4;c.stroke();
+      }
+    }
+    if(config.theme===3&&(result||projector.active.has(4))){
+      for(const line of network.lines){
+        c.beginPath();drawVector(c,{type:'LineString',coordinates:line.points},xy);
+        c.lineWidth=line.category==='autobahn'?8:4;c.strokeStyle=line.category==='autobahn'?'#b0392e':'#864a1a';c.stroke();
+      }
+      for(const river of streams.filter(r=>r.name==='Sihl')){
+        c.beginPath();drawVector(c,river.geometry,xy);c.strokeStyle='#166abd';c.lineWidth=8;c.stroke();
+      }
+    }
+    if(projector.active.has(7)||result){
+      for(const [text,pos] of [['Wädenswil',[2693110,1231600]],['Schönenberg',[2691342,1227900]],['Hütten',[2692829,1225790]]])label(c,text,pos);
+    }
+    label(c,'Zürichsee',[2694090,1233420],'#145485');
+    label(c,'Hüttnersee',[2693730,1226350],'#145485');
+    if(config.theme!==1)label(c,'Sihl',streams[0].geometry.coordinates.reduce((a,b)=>Math.abs(a[0]-2690220)<Math.abs(b[0]-2690220)?a:b),'#145485');
+    c.restore();
+  }
+  function refreshPanel(){
+    switches.forEach((b,i)=>{
+      const id=order[i];
+      b.disabled=locked(id);b.setAttribute('aria-pressed',String(projector.active.has(id)));
+      b.lastChild.textContent=id===0||id===3?'●':locked(id)?'×':projector.active.has(id)?'✓':'';
+    });
+    const t=current();
+    ui('b').textContent=(result?'Auswertung':modes[mode]).toUpperCase()+' · NORDEN OBEN';
+    ui('h2').textContent=(index+1)+' / '+tasks.length+' · '+(t.label||t.name);
+    ui('.clue').textContent=result?'Grün zeigt das Ziel, Rot dein Schild.':mode===2?'Orientiere dich an den Geländeformen.':config.clues[index];
+    ui('.legend').textContent=result?'Gesamt '+total.toFixed(1)+' Punkte · Ziel '+minimum:
+      mode===0&&!projector.active.has([0,3,6,4][config.theme])?'Schalte die Themenebene am Tisch oder unten wieder ein.':mode===0?['','Blau sind die vier gesuchten Gewässer. Jeder Punkt entlang des richtigen Laufs zählt.',
+      'Orange sind die drei Ortsflächen. Jeder Punkt in der richtigen Fläche zählt.',
+      'Braun sind Hauptstrassen, Rot ist die Autobahn. Die Sihl ist blau.'][config.theme]:modes[mode];
+    ui('.notice').textContent=result?feedback():pin?'Das Schild steht. Klicke erneut, um es zu versetzen.':'Klicke auf die Karte, um das Namensschild zu setzen.';
+    ui('.submit').disabled=!pin;
+    ui('.submit').textContent=!result?'Prüfen · Enter':index<tasks.length-1?'Nächste Aufgabe':total>=minimum?'Tür öffnen':'Nochmals versuchen';
+    ui('.switch').hidden=!!result;ui('.switch').textContent='Ansicht wechseln · H → '+modes[(mode+1)%3]+'';
+    map.style.cursor=result?'default':'crosshair';
+  }
+  function feedback(){
+    const inArea=config.theme===2&&result.distance===0;
+    return (inArea?'In der Ortsfläche':Math.round(result.distance)+(config.theme===2?' m bis zum Ortsrand':' m Abstand'))+' · '+result.points.toFixed(1)+' Punkte';
+  }
+  function changeMode(){
+    if(result||done)return;
+    mode=(mode+1)%3;projector.active=new Set(modeLayers());projector.render();status();
+  }
+  function closeAtlas(){
+    if(!dlg.open)return;
+    dlg.close();map.remove();projector.render();engine.captureMouse();
+  }
+  function openAtlas(){
+    if(done||dlg.open)return;
+    engine.leaveTerrain();engine.releaseMouse();ui('.sheet').append(map);
+    refreshPanel();dlg.showModal();projector.render();
+  }
+  map.onclick=e=>{
+    if(!dlg.open||result||done)return;
+    const b=map.getBoundingClientRect();
+    const E=w+(e.clientX-b.left)/b.width*(bbox[2]-w);
+    const N=n-(e.clientY-b.top)/b.height*(n-s);
+    const {x,z}=geo.toLocal([E,N]);
+    const origin=relief.root.localToWorld(new T.Vector3(x,relief.size.height+.2,z));
+    const hit=engine.groundHit(origin,new T.Vector3(0,-1,0));
+    if(hit)engine.placePin(hit);
+  };
+  dlg.oncancel=e=>{e.preventDefault();closeAtlas();};
+  ui('.back').onclick=closeAtlas;
+  ui('.switch').onclick=changeMode;
+  ui('.submit').onclick=()=>quizControls.key('Enter');
+  dlg.onkeydown=e=>{
+    if(/^(Digit|Numpad)[0-9]$/.test(e.code)||['Enter','NumpadEnter','KeyM','KeyH','KeyG'].includes(e.code)){
+      e.stopPropagation();e.preventDefault();
+      if(!e.repeat)quizControls.key(e.code);
+    }
+  };
   const status=()=>{
+    if(dlg.open)refreshPanel();
     if(done)return;
     let info;
     if(result){
       const last=index===tasks.length-1;
-      info=Math.round(result.distance)+' m Abstand · '+result.points.toFixed(1)+' Punkte · Enter '+
+      info=feedback()+' · Enter '+
         (!last?'weiter':total>=minimum?'zur Tür':'für neuen Versuch');
     }else if(pin){
       info='E '+pin[0].toFixed(1)+' · N '+pin[1].toFixed(1)+' · Enter prüfen · '+(engine.walk?'Klick versetzen · R zurück':'Klick aufs Relief zum Ändern');
-    }else info=engine.walk?'WASD gehen · Klick setzt die Nadel · R zurück':'Klicke aufs Relief zum Einsteigen · M Karte · G Gemeinde';
-    hint((index+1)+'/'+tasks.length+' · '+(current().label||current().name)+' · '+total.toFixed(1)+' / '+minimum+' nötig\n'+info);
+    }else info=engine.walk?'WASD gehen · Klick setzt das Schild · R zurück':'Klick aufs Relief setzt das Schild · M Karte · T Gelände · H Ansicht';
+    hint((index+1)+'/'+tasks.length+' · '+(current().label||current().name)+' · '+(result?'Auswertung':modes[mode])+' · '+total.toFixed(1)+' / '+minimum+' nötig\n'+(!result&&!pin&&!engine.walk&&mode!==2?config.clues[index]+'\n':'')+info);
   };
   projector.overlay=c=>{
+    references(c);
     if(masked){
       c.save();const shade=new Path2D();shade.rect(0,0,1200,1754);shade.addPath(outline);
       c.fillStyle='rgba(17,39,57,.62)';c.fill(shade,'evenodd');
@@ -1717,78 +1877,83 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     }
     if(result){
       c.save();c.lineJoin=c.lineCap='round';c.beginPath();drawVector(c,current().geometry,xy);
-      c.lineWidth=16;c.strokeStyle='#fff';c.stroke();c.lineWidth=10;c.strokeStyle='#007c60';c.stroke();
+      if(config.theme===2){c.fillStyle='rgba(0,181,109,.64)';c.fill('evenodd');}
+      c.lineWidth=config.theme===2?8:16;c.strokeStyle='#fff';c.stroke();c.lineWidth=config.theme===2?4:10;c.strokeStyle='#007c60';c.stroke();
+      if(config.theme===2){
+        const anchor={'Wädenswil':[2693110,1231600],'Hütten':[2692829,1225790],'Schönenberg ZH':[2691342,1227900]};
+        label(c,current().name,anchor[current().name]);
+      }
       c.beginPath();c.moveTo(...xy(pin));c.lineTo(...xy(result.point));
       c.setLineDash([10,6]);c.strokeStyle='#272740';c.lineWidth=5;c.stroke();c.restore();
     }
     if(pin&&(result||!engine.walk||projector.canvas.isConnected)){
-      c.save();c.beginPath();c.arc(...xy(pin),10,0,Math.PI*2);c.fillStyle='#e01941';c.fill();
-      c.lineWidth=3;c.strokeStyle='#fff';c.stroke();c.restore();
+      const [x,y]=xy(pin);
+      c.save();c.strokeStyle='#94243b';c.lineWidth=6;c.beginPath();c.moveTo(x,y);
+      if(map.isConnected){
+        const text=current().label||current().name;
+        c.font='bold 42px sans-serif';const width=c.measureText(text).width+36;
+        const cx=Math.max(width/2+4,Math.min(1196-width/2,x)),cy=y<108?y+72:y-72;
+        c.lineTo(cx,cy);c.stroke();c.fillStyle='#97243b';c.fillRect(cx-width/2,cy-30,width,60);
+        c.strokeStyle='white';c.lineWidth=3;c.strokeRect(cx-width/2,cy-30,width,60);
+        c.textAlign='center';c.fillStyle='white';c.fillText(text,cx,cy+14);
+      }
+      c.beginPath();c.arc(x,y,9,0,Math.PI*2);c.fillStyle='#97243b';c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke();c.restore();
     }
   };
   engine.setupTerrain(relief,point=>{
     if(result||done)return;
     pin=geo.toLV95(point);projector.render();status();
   },()=>{projector.render();status();});
+  engine.terrain.signName=()=>current().label||current().name;
   engine.terrain.map=projector.canvas;
   const resetPin=()=>{
     if(engine.pin)engine.pin.visible=false;
-    pin=result=null;projector.active=new Set(config.layers);projector.render();status();
+    if(result)projector.active=previous;pin=result=null;projector.render();status();
   };
-  status();
-  return {
-    click(){if(!result&&!done)engine.enterTerrain();},
+  const quizControls={
+    select,locked,mapOpen:()=>dlg.open,
+    dispose(){map.onclick=null;dlg.close();dlg.remove();},
+    click(){if(!result&&!done)engine.placePin();},
     key(key){
+      if(key==='KeyT'&&!dlg.open&&!result&&!done){engine.enterTerrain();return;}
+      if(/^(Digit|Numpad)[0-9]$/.test(key)){select(Number(key.at(-1)));return;}
+      if(key==='KeyM'){if(dlg.open)closeAtlas();else openAtlas();return;}
+      if(key==='KeyH'){changeMode();return;}
       if(key==='KeyG'){masked=!masked;projector.render();return;}
       if(done||!['Enter','NumpadEnter'].includes(key))return;
-      projector.canvas.remove();
       if(!result){
         if(!pin)return status();
         result=score(pin,current().geometry,tolerance);total+=result.points;
-        engine.leaveTerrain();projector.active=new Set(answerLayers);projector.render();status();
+        previous=projector.active;engine.leaveTerrain();projector.active=new Set(answerLayers);projector.render();status();
         return;
       }
       if(index+1<tasks.length){index++;resetPin();return;}
       if(total+1e-8<minimum){index=0;total=0;resetPin();return;}
-      done=true;engine.completeLevel();
+      done=true;closeAtlas();engine.completeLevel();
     }
   };
+  projector.render();status();return quizControls;
 }
 
 export function buildMapRoom(engine,config){
   const {title,task,layers,isQuiz,code,layout,sources}=config;
   const abort=new AbortController(),signal=abort.signal;
-  let projector,relief,quiz;
+  let projector,relief,quiz,tour;
   engine.sign.draw(title.toUpperCase());
-  engine.setMainTableSize(2.06,2.92);
-  engine.camera.position.set(0,1.7,2.22);engine.pitch=-.46;engine.applyView();
+  engine.setMainTableSize(2.06,3.72);engine.interactionReach=5;
+  engine.camera.position.set(0,1.7,2.73);engine.pitch=-.39;engine.applyView();
   const hint=s=>engine.setTask(isQuiz?'lab':1,s);
   hint('Kartentisch wird vorbereitet …');
   const keys=e=>{
-    if(e.code==="Escape")projector?.canvas.remove();
-    if(!projector||!engine.locked||engine.dialogOpen||e.repeat)return;
-    if(e.code==='KeyM'){
-      engine.keys.clear();
-      const map=projector.canvas;
-      if(map.isConnected){map.remove();projector.render();}
-      else {
-        map.style.cssText='position:fixed;inset:0;margin:auto;height:90vh;width:auto;max-width:98vw;object-fit:contain;z-index:7;box-shadow:0 0 0 100vmax #071527da;pointer-events:none';
-        document.body.append(map);projector.render();
-      }
-      return;
+    if(!isQuiz){tour?.key(e);return;}
+    if(quiz?.mapOpen()&&['KeyG','KeyM','KeyH','Enter','NumpadEnter'].includes(e.code)){
+      e.preventDefault();if(!e.repeat)quiz.key(e.code);return;
     }
-    if(isQuiz){quiz?.key(e.code);return;}
-    if(!/^Digit[1-9]$/.test(e.code))return;
-    const id=Number(e.code.slice(-1));
-    if(id<=2)projector.active.delete(3-id);
-    projector.toggleLayer(id);
-    engine.audio.play('click');
-    hint(labels[id]+(projector.active.has(id)?' ein. ':' aus. ')+(projector.active.has(3)?'Klicke auf das Relief und gib den Namen des grössten Sees ein.':task));
+    if(isQuiz&&quiz&&engine.locked&&!engine.dialogOpen&&!e.repeat){quiz.key(e.code);return;}
   };
   window.addEventListener('keydown',keys);
-  const hideMap=()=>{if(!engine.locked)projector?.canvas.remove();};
-  document.addEventListener("pointerlockchange",hideMap);
-  engine.setCleanup(()=>{document.removeEventListener("pointerlockchange",hideMap);abort.abort();window.removeEventListener('keydown',keys);projector?.dispose();relief?.dispose();});
+  
+  engine.setCleanup(()=>{abort.abort();window.removeEventListener('keydown',keys);tour?.dispose();quiz?.dispose();projector?.dispose();relief?.dispose();});
 
   (async()=>{
     const info=core.parseLayoutCsv(await (await read(layout,signal)).text());
@@ -1817,20 +1982,24 @@ export function buildMapRoom(engine,config){
       relief.meshes[0].add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x967654,side:T.DoubleSide})));
     }
     engine.register(relief.root,{solid:false,interactive:true,onClick(){
-      if(projector?.canvas.isConnected){projector.canvas.remove();return;}
-      if(isQuiz){quiz?.click();return;}
-      if(!projector?.active.has(3)){hint('Drücke zuerst die Taste 3 für die Gewässer.');return;}
-      engine.requestCode({title:'Wie heisst der grösste See auf dem Relief?',check:s=>s.trim().toUpperCase().replaceAll("Ü","UE")===code});
+      if(isQuiz)quiz?.click();else tour?.click();
     }});
     projector=new ProjectorEngine(relief,{layout:info,layers,signal,code:isQuiz?null:code});
     await Promise.all(Object.entries(config.maps??localMaps).map(async ([key,url])=>{
       const id=Number(key);
-      if(isQuiz&&![...layers,...config.answerLayers].includes(id))return;
+      if(isQuiz&&!config.allowed.includes(id))return;
       if(/\.geojson$/i.test(url))await projector.loadGeoJSON(id,url);
       else await projector.loadRaster(id,url);
     }));
     signal.throwIfAborted();projector.render();
     if(isQuiz)quiz=await prepareQuiz(engine,projector,config,signal,hint);
-    else {engine.setupTerrain(relief,()=>{},()=>{});hint(task);}
+    else {
+      engine.setupTerrain(relief,()=>{},()=>{});
+      tour=config.tutorial(engine,projector,()=>engine.requestCode({
+        title:'Wie heisst der grösste See auf dem Relief?',
+        check:s=>s.trim().toUpperCase().replaceAll('Ü','UE')===code
+      }));
+    }
+    tableKeys(engine,projector,quiz||tour);
   })().catch(e=>{if(!signal.aborted)hint('Kartendaten prüfen. '+e.message);});
 }
