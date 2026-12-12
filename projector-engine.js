@@ -1,5 +1,6 @@
-import { THREE as T, TABLE, box } from './engine.js?v=102';
-import { loadRelief } from './relief-loader.js?v=102';
+import { mapping, score } from './geo-quiz.js?v=103';
+import { THREE as T, TABLE, box } from './engine.js?v=103';
+import { loadRelief } from './relief-loader.js?v=103';
 
 // Private Kapselung der Originalmodule des Kartenprojektors v5.10
 const modules = {};
@@ -1575,6 +1576,15 @@ export class ProjectorEngine {
     this.canvas=document.createElement('canvas');this.canvas.width=1200;this.canvas.height=1754;
     this.texture=new T.CanvasTexture(this.canvas);this.texture.anisotropy=8;this.texture.colorSpace=T.SRGBColorSpace;
     this.material=new T.MeshStandardMaterial({map:this.texture,roughness:1,side:T.DoubleSide});
+    // Die senkrechten Seiten des STL-Sockels liegen ausserhalb der Kartenebene.
+    if(relief.format==='stl'){
+      this.material.onBeforeCompile=shader=>{
+        shader.vertexShader='varying float sideWall;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nsideWall = step(normal.z,0.001);');
+        shader.fragmentShader='varying float sideWall;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+          '#include <map_fragment>\nif(sideWall>.5)diffuseColor.rgb=vec3(.24,.155,.08);');
+      };
+    }
     this.originals=relief.meshes.map(m=>{
       const g=m.geometry,old=[m.material,g.attributes.uv];
       g.setAttribute('uv',g.attributes.projectionUv.clone());m.material=this.material;
@@ -1634,7 +1644,10 @@ export class ProjectorEngine {
       c.fillStyle='#093b64';c.font='bold 74px sans-serif';c.textAlign='center';
       c.fillText('ZÜRICHSEE',0,0);c.restore();
     }
-    this.texture.needsUpdate=true;
+    if(this.active.size===1&&this.active.has(9)){
+      c.save();c.globalCompositeOperation='multiply';c.fillStyle='#bdd3bf';c.fillRect(0,0,1200,1754);c.restore();
+    }
+    this.overlay?.(c);this.texture.needsUpdate=true;
   }
   dispose(){
     this.relief.meshes.forEach((m,i)=>{m.material=this.originals[i][0];m.geometry.setAttribute('uv',this.originals[i][1]);});
@@ -1642,45 +1655,151 @@ export class ProjectorEngine {
   }
 }
 
+function drawVector(ctx,g,xy){
+  if(g.type==='FeatureCollection'){for(const f of g.features)drawVector(ctx,f.geometry,xy);return;}
+  if(g.type==='Feature')return drawVector(ctx,g.geometry,xy);
+  if(g.type==='Point'){
+    const [x,y]=xy(g.coordinates);ctx.moveTo(x+13,y);ctx.arc(x,y,13,0,2*Math.PI);return;
+  }
+  if(g.type==='LineString'){
+    g.coordinates.forEach((p,i)=>i?ctx.lineTo(...xy(p)):ctx.moveTo(...xy(p)));return;
+  }
+  if(g.type==='MultiLineString'||g.type==='Polygon'){
+    for(const line of g.coordinates)drawVector(ctx,{type:'LineString',coordinates:line},xy);
+  }else if(g.type==='MultiPolygon'){
+    for(const polygon of g.coordinates)drawVector(ctx,{type:'Polygon',coordinates:polygon},xy);
+  }
+}
+async function prepareQuiz(engine,projector,config,signal,hint){
+  const {targets,answerLayers,minimum,tolerance}=config;
+  const [water,places,traffic,mask]=await Promise.all(['wasser','orte','verkehr','gemeinde'].map(async name=>
+    (await read('./assets/maps/'+name+'.geojson',signal)).json()));
+  signal.throwIfAborted();
+  const relief=projector.relief,bbox=projector.layout.bbox_lv95;
+  const geo=mapping(relief.root,relief.size,bbox);
+  const [w,s,e,n]=bbox;
+  const xy=([E,N])=>[(E-w)*1200/(e-w),(n-N)*1754/(n-s)];
+  const outline=new Path2D();drawVector(outline,mask,xy);
+  const network=roads.read(traffic);
+  const streams=water.features.map(f=>({name:f.properties.name,geometry:f.geometry}));
+  const raster=projector.painters.get(3);
+  projector.painters.set(3,c=>{
+    raster(c);
+    hydro.paintCanvas(c,{streams,lakes:[],shores:[],pondShore:[]},bbox,1200,1754);
+  });
+  projector.painters.set(4,c=>roads.paint(c,network,bbox,1200,1754));
+  const tasks=targets.map(t=>{
+    const features=t.axis?traffic.features.filter(f=>roads.classify(f)!==null&&
+      (t.axis==='A3'?f.properties.objektart==='Autobahn':f.properties.name===t.axis)):
+      [...water.features,...places.features].filter(f=>f.properties.name===t.name);
+    if(!features.length)throw Error('Keine Geometrie für '+t.name);
+    return {...t,geometry:{type:'FeatureCollection',features}};
+  });
+  let index=0,total=0,pin=null,result=null,masked=false,done=false;
+  const current=()=>tasks[index];
+  const status=()=>{
+    if(done)return;
+    let info;
+    if(result){
+      const last=index===tasks.length-1;
+      info=Math.round(result.distance)+' m Abstand · '+result.points.toFixed(1)+' Punkte · Enter '+
+        (!last?'weiter':total>=minimum?'zur Tür':'für neuen Versuch');
+    }else if(pin){
+      info='E '+pin[0].toFixed(1)+' · N '+pin[1].toFixed(1)+' · Enter prüfen · '+(engine.walk?'Klick versetzen · R zurück':'Klick aufs Relief zum Ändern');
+    }else info=engine.walk?'WASD gehen · Klick setzt die Nadel · R zurück':'Klicke aufs Relief zum Einsteigen · M Karte · G Gemeinde';
+    hint((index+1)+'/'+tasks.length+' · '+(current().label||current().name)+' · '+total.toFixed(1)+' / '+minimum+' nötig\n'+info);
+  };
+  projector.overlay=c=>{
+    if(masked){
+      c.save();const shade=new Path2D();shade.rect(0,0,1200,1754);shade.addPath(outline);
+      c.fillStyle='rgba(17,39,57,.62)';c.fill(shade,'evenodd');
+      c.lineWidth=5;c.strokeStyle='#613589';c.stroke(outline);c.restore();
+    }
+    if(result){
+      c.save();c.lineJoin=c.lineCap='round';c.beginPath();drawVector(c,current().geometry,xy);
+      c.lineWidth=16;c.strokeStyle='#fff';c.stroke();c.lineWidth=10;c.strokeStyle='#007c60';c.stroke();
+      c.beginPath();c.moveTo(...xy(pin));c.lineTo(...xy(result.point));
+      c.setLineDash([10,6]);c.strokeStyle='#272740';c.lineWidth=5;c.stroke();c.restore();
+    }
+    if(pin&&(result||!engine.walk||projector.canvas.isConnected)){
+      c.save();c.beginPath();c.arc(...xy(pin),10,0,Math.PI*2);c.fillStyle='#e01941';c.fill();
+      c.lineWidth=3;c.strokeStyle='#fff';c.stroke();c.restore();
+    }
+  };
+  engine.setupTerrain(relief,point=>{
+    if(result||done)return;
+    pin=geo.toLV95(point);projector.render();status();
+  },()=>{projector.render();status();});
+  engine.terrain.map=projector.canvas;
+  const resetPin=()=>{
+    if(engine.pin)engine.pin.visible=false;
+    pin=result=null;projector.active=new Set(config.layers);projector.render();status();
+  };
+  status();
+  return {
+    click(){if(!result&&!done)engine.enterTerrain();},
+    key(key){
+      if(key==='KeyG'){masked=!masked;projector.render();return;}
+      if(done||!['Enter','NumpadEnter'].includes(key))return;
+      projector.canvas.remove();
+      if(!result){
+        if(!pin)return status();
+        result=score(pin,current().geometry,tolerance);total+=result.points;
+        engine.leaveTerrain();projector.active=new Set(answerLayers);projector.render();status();
+        return;
+      }
+      if(index+1<tasks.length){index++;resetPin();return;}
+      if(total+1e-8<minimum){index=0;total=0;resetPin();return;}
+      done=true;engine.completeLevel();
+    }
+  };
+}
+
 export function buildMapRoom(engine,config){
-  const {title,task,layers,testDoor,code,layout,sources}=config;
+  const {title,task,layers,isQuiz,code,layout,sources}=config;
   const abort=new AbortController(),signal=abort.signal;
-  let projector,relief,openedAt;
+  let projector,relief,quiz;
   engine.sign.draw(title.toUpperCase());
   engine.setMainTableSize(2.06,2.92);
   engine.camera.position.set(0,1.7,2.22);engine.pitch=-.46;engine.applyView();
-  const hint=s=>engine.setTask(testDoor?'lab':1,s);
+  const hint=s=>engine.setTask(isQuiz?'lab':1,s);
   hint('Kartentisch wird vorbereitet …');
   const keys=e=>{
     if(e.code==="Escape")projector?.canvas.remove();
     if(!projector||!engine.locked||engine.dialogOpen||e.repeat)return;
     if(e.code==='KeyM'){
+      engine.keys.clear();
       const map=projector.canvas;
-      if(map.isConnected)map.remove();
+      if(map.isConnected){map.remove();projector.render();}
       else {
         map.style.cssText='position:fixed;inset:0;margin:auto;height:90vh;width:auto;max-width:98vw;object-fit:contain;z-index:7;box-shadow:0 0 0 100vmax #071527da;pointer-events:none';
-        document.body.append(map);
+        document.body.append(map);projector.render();
       }
       return;
     }
+    if(isQuiz){quiz?.key(e.code);return;}
     if(!/^Digit[1-9]$/.test(e.code))return;
     const id=Number(e.code.slice(-1));
     if(id<=2)projector.active.delete(3-id);
     projector.toggleLayer(id);
     engine.audio.play('click');
-    hint(labels[id]+(projector.active.has(id)?' ein. ':' aus. ')+(testDoor?task:projector.active.has(3)?'Klicke auf das Relief und gib den Namen des grössten Sees ein.':task));
+    hint(labels[id]+(projector.active.has(id)?' ein. ':' aus. ')+(projector.active.has(3)?'Klicke auf das Relief und gib den Namen des grössten Sees ein.':task));
   };
   window.addEventListener('keydown',keys);
   const hideMap=()=>{if(!engine.locked)projector?.canvas.remove();};
   document.addEventListener("pointerlockchange",hideMap);
   engine.setCleanup(()=>{document.removeEventListener("pointerlockchange",hideMap);abort.abort();window.removeEventListener('keydown',keys);projector?.dispose();relief?.dispose();});
-  engine.setUpdate(dt=>{if(testDoor&&openedAt&&performance.now()-openedAt>4000)engine.completeLevel();});
+
   (async()=>{
     const info=core.parseLayoutCsv(await (await read(layout,signal)).text());
 
     relief=await loadRelief(sources,{width:1.93,depth:2.82,signal,layout:info});
     signal.throwIfAborted();
     relief.root.position.y=TABLE.y+.006;
+    if(relief.format==='stl'){
+      const ratio=info.model_width_mm/info.model_depth_mm;
+      if(Math.abs(relief.size.width/relief.size.depth-ratio)>.002)throw Error('STL und layout.csv stimmen nicht überein.');
+    }
     // Seitenflächen direkt an den vier Rändern des Originalrasters.
     if(relief.format==='json'){
       const {cols,rows}=relief.meta, a=relief.meshes[0].geometry.attributes.position;
@@ -1698,17 +1817,20 @@ export function buildMapRoom(engine,config){
       relief.meshes[0].add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x967654,side:T.DoubleSide})));
     }
     engine.register(relief.root,{solid:false,interactive:true,onClick(){
-      projector?.canvas.remove();if(testDoor)return;
+      if(projector?.canvas.isConnected){projector.canvas.remove();return;}
+      if(isQuiz){quiz?.click();return;}
       if(!projector?.active.has(3)){hint('Drücke zuerst die Taste 3 für die Gewässer.');return;}
       engine.requestCode({title:'Wie heisst der grösste See auf dem Relief?',check:s=>s.trim().toUpperCase().replaceAll("Ü","UE")===code});
     }});
-    projector=new ProjectorEngine(relief,{layout:info,layers,signal,code:testDoor?null:code});
+    projector=new ProjectorEngine(relief,{layout:info,layers,signal,code:isQuiz?null:code});
     await Promise.all(Object.entries(config.maps??localMaps).map(async ([key,url])=>{
       const id=Number(key);
+      if(isQuiz&&![...layers,...config.answerLayers].includes(id))return;
       if(/\.geojson$/i.test(url))await projector.loadGeoJSON(id,url);
       else await projector.loadRaster(id,url);
     }));
     signal.throwIfAborted();projector.render();
-    openedAt=performance.now();hint(task+(testDoor?' Die Testtür öffnet sich automatisch.':''));
+    if(isQuiz)quiz=await prepareQuiz(engine,projector,config,signal,hint);
+    else {engine.setupTerrain(relief,()=>{},()=>{});hint(task);}
   })().catch(e=>{if(!signal.aborted)hint('Kartendaten prüfen. '+e.message);});
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#10171d">
-  <title>Geografie-Escape-Room V1.02</title>
+  <title>Geografie-Escape-Room V1.03</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; --ink:#e8f2f4; --muted:#a6bac1; --accent:#84e6d3; }
     * { box-sizing:border-box; }
@@ -95,6 +95,7 @@
 
     @media (max-width:760px) { #taskBanner { top:58px; width:calc(100% - 24px); } }
     @media (max-width:620px) { .forms { grid-template-columns:1fr; } }
+  #taskText { white-space:pre-line; }
   </style>
   <!-- Feste Three.js-Version; die Ego-Steuerung ist in engine.js implementiert. -->
   <script type="importmap">
@@ -105,7 +106,7 @@
   </script>
 </head>
 <body>
-  <small style="position:fixed;bottom:6px;left:12px;color:white;text-shadow:0 1px 4px black;z-index:8;pointer-events:none">Wädenswil · Karten © swisstopo · M Karte · 1–9 Ebenen</small>
+  <small style="position:fixed;bottom:6px;left:12px;color:white;text-shadow:0 1px 4px black;z-index:8;pointer-events:none">Wädenswil · Karten © swisstopo · M Karte · R zurück · Enter prüfen</small>
   <main id="viewport" aria-label="Interaktives 3D-Geografie-Labor"></main>
   <div id="crosshair" aria-hidden="true" hidden>
     <svg class="aim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 3v5m0 8v5M3 12h5m8 0h5"/><circle cx="12" cy="12" r=".7" fill="currentColor" stroke="none"/></svg>
@@ -123,9 +124,9 @@
 
   <section class="overlay" id="start" aria-labelledby="startTitle">
     <div class="panel start-panel">
-      <div class="tag">V1.02 · Wädenswil · Tutorial + 3 Labore</div>
+      <div class="tag">V1.03 · Wädenswil · Tutorial + 3 Labore</div>
       <h1 id="startTitle">Geografie-<br>Escape-Room</h1>
-      <p class="muted">Erkunde das Relief von Wädenswil. Mit M öffnest und schliesst du die grosse Karte. Löse zuerst das Tutorial. In den drei Testräumen öffnet sich die Tür automatisch.</p>
+      <p class="muted">Erkunde das Relief von Wädenswil. Mit M öffnest und schliesst du die grosse Karte. Löse zuerst das Tutorial. Finde Gewässer, Ortszentren und Verkehrswege. Ab 60 % der Punkte öffnet sich die Tür.</p>
       <div id="preview" hidden>
         <strong>Reliefvorschau · Spielstart und Login folgen im nächsten Ausbauschritt.</strong>
         <label for="modelFile">Lokale Datei wählen · GLB, STL oder Höhenraster</label>
@@ -159,13 +160,13 @@
       <div class="tag" id="instructionLevel"></div>
       <h2 id="instructionTitle">Dein Forschungsauftrag</h2>
       <p id="instructionIntro">Beobachte genau, stelle Vermutungen auf und überprüfe sie durch eigene Experimente.</p>
-      <p class="muted">1 Luftbild · 2 Landeskarte · 3 Gewässer · 4 Strassen · 5 Grenzen · 6 Gebäude · 7 Namen · 8 Wald · 9 Schummerung · M Kartenansicht</p>
+      <p class="muted">M Karte · G Gemeinde im Quiz · Rot zeigt deine Nadel, Grün die Lösung. Bei 500 m Abstand gibt es 0 Punkte.</p>
       <ul>
         <li><strong>Maus:</strong> Umsehen und mit dem Fadenkreuz zielen.</li>
         <li><strong>Pfeiltasten / WASD:</strong> Vorwärts, rückwärts und seitwärts gehen.</li>
         <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">2,40</span> m), ziele im Tutorial auf das Relief und klicke für die Code-Eingabe.</li>
         <li><strong>Ausgang:</strong> Wenn die Tür offen ist, gehe selbst hindurch. Erst dann erhältst du deinen nächsten Code.</li>
-        <li><strong>Am Kartentisch</strong> Mit 1 bis 9 blendest du Kartenebenen ein und aus.</li>
+        <li><strong>Am Kartentisch</strong> Im Tutorial schaltest du mit 1–9 Kartenebenen. Im Quiz erscheinen die Lösungen erst nach der Abgabe.</li>
         <li><strong>Esc:</strong> Maus freigeben, etwa für «Raum zurücksetzen». Ins Labor klicken, um weiterzuforschen.</li>
       </ul>
       <p class="muted">Notiere nach jedem Labor den neuen Code zusammen mit deinem Spielernamen und der Levelnummer.</p>
@@ -222,7 +223,7 @@
       const status=$('previewStatus');
       try {
         const [T,{loadRelief},{OrbitControls}]=await Promise.all([
-          import('three'),import('./relief-loader.js?v=102'),import('three/addons/controls/OrbitControls.js')
+          import('three'),import('./relief-loader.js?v=103'),import('three/addons/controls/OrbitControls.js')
         ]);
         const picker=$('modelFile'), dialog=$('viewer');
         let renderer, controls, relief, revision=0;
@@ -277,9 +278,9 @@
       // Startsequenz (wichtig für Pointer Lock und Audio nach einem Benutzerklick).
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
-        import('./crypto.js?v=102'), import('./engine.js?v=102'),
-        import('./level0.js?v=102'), import('./level1.js?v=102'), import('./level2.js?v=102'),
-        import('./level3.js?v=102')
+        import('./crypto.js?v=103'), import('./engine.js?v=103'),
+        import('./level0.js?v=103'), import('./level1.js?v=103'), import('./level2.js?v=103'),
+        import('./level3.js?v=103')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {

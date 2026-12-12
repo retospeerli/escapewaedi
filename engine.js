@@ -1,3 +1,4 @@
+import { MeshBVH, acceleratedRaycast } from './vendor/bvh.js';
 import * as THREE from 'three';
 export { THREE };
 
@@ -529,6 +530,7 @@ export class LabEngine {
   setUpdate(fn) { this.levelUpdate=fn; }
   setCleanup(fn) { this.levelCleanup=fn; }
   clearLevel() {
+    this.leaveTerrain();this.terrain=null;this.pin=null;
     this.researchClose?.(false);
     this.interactionNoticeClose?.(false);
     this.leaveRide();this.rideTargets.clear();
@@ -719,6 +721,81 @@ export class LabEngine {
     this.applyView();
     if(this.state==='escaping'&&this.doorOpen&&before.z>EXIT_Z+this.doorShiftZ&&pos.z<=EXIT_Z+this.doorShiftZ&&Math.abs(pos.x)<=DOOR_W/2-.12-PLAYER_RADIUS)this.beginExit();
   }
+  // Alle Höhenabfragen treffen ausschliesslich das Terrain, nie die Nadel.
+  setupTerrain(relief,onPin,onMode){
+    for(const mesh of relief.meshes){
+      mesh.geometry.boundsTree=new MeshBVH(mesh.geometry);
+      mesh.raycast=acceleratedRaycast;
+    }
+    this.ray.firstHitOnly=true;
+    const ray=new THREE.Raycaster();ray.firstHitOnly=true;
+    this.terrain={relief,ray,onPin,onMode};
+    relief.root.updateWorldMatrix(true,true);
+  }
+  groundHit(origin,direction){
+    const {ray,relief}=this.terrain;
+    ray.set(origin,direction);
+    return ray.intersectObjects(relief.meshes,false)[0];
+  }
+  aimGround(){
+    this.camera.updateMatrixWorld(true);
+    return this.groundHit(this.camera.position,this.camera.getWorldDirection(v(0,0,0)));
+  }
+  enterTerrain(){
+    const hit=this.aimGround();
+    if(!hit||hit.distance>this.interactionReach||!this.terrain||this.walk)return;
+    const c=this.camera, scale=.01;
+    this.walk={origin:c.position.clone(),yaw:this.yaw,pitch:this.pitch,near:c.near,
+      radius:PLAYER_RADIUS*scale,eye:EYE*scale,speed:WALK_SPEED*scale};
+    this.keys.clear();this.pitch=-.79;c.near=.0004;c.updateProjectionMatrix();
+    c.position.copy(hit.point);this.followGround(0);this.applyView();
+    if(this.pin)this.pin.scale.setScalar(1);this.terrain.onMode(true);
+  }
+  followGround(dt){
+    const w=this.walk,c=this.camera.position,{relief}=this.terrain;
+    const key=(a,b)=>Number(this.keys.has(a)||this.keys.has(b));
+    const f=key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
+    const r=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft');
+    const step=dt*w.speed/Math.max(1,Math.hypot(f,r));
+    const p=relief.root.worldToLocal(c.clone());
+    const x=relief.size.width/2-w.radius,z=relief.size.depth/2-w.radius;
+    p.x=clamp(p.x+step*(r*Math.cos(this.yaw)-f*Math.sin(this.yaw)),-x,x);
+    p.z=clamp(p.z-step*(f*Math.cos(this.yaw)+r*Math.sin(this.yaw)),-z,z);
+    p.y=relief.size.height+.1;
+    const origin=relief.root.localToWorld(p),down=v(0,-1,0);
+    const h=this.groundHit(origin,down);
+    if(!h)return;
+    let floor=h.point.y;
+    // Untere Halbkugel der Kapsel an den seitlichen Kontaktpunkten prüfen.
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const edge=this.groundHit(origin.clone().add(v(dx*w.radius,0,dz*w.radius)),down);
+      if(edge)floor=Math.max(floor,edge.point.y-w.radius);
+    }
+    c.copy(h.point);c.y=floor+w.eye;
+  }
+  placePin(){
+    const hit=this.aimGround();
+    if(!hit||hit.point.y<=this.terrain.relief.root.position.y+.00001)
+      return this.setTask('lab','Ziele auf das Gelände unter dir. Mit R kehrst du zurück.');
+    if(!this.pin){
+      const pin=new THREE.Group(),red=new THREE.MeshBasicMaterial({color:0xff324c});
+      const stem=new THREE.Mesh(new THREE.CylinderGeometry(.00028,.00010,.006,10),new THREE.MeshStandardMaterial({color:0x292938}));
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.00135,20,12),red);
+      stem.position.y=.003;head.position.y=.0065;pin.add(stem,head);
+      pin.traverse(o=>o.raycast=()=>{});
+      this.pin=this.add(pin,{solid:false});
+    }
+    this.pin.visible=true;this.pin.position.copy(hit.point);this.pin.scale.setScalar(1);
+    this.terrain.onPin(hit.point.clone());
+  }
+  leaveTerrain(){
+    if(!this.walk)return;
+    const w=this.walk;this.walk=null;this.keys.clear();
+    this.camera.position.copy(w.origin);this.camera.near=w.near;this.camera.updateProjectionMatrix();
+    this.pitch=w.pitch;this.yaw=w.yaw;this.applyView();
+    if(this.pin)this.pin.scale.setScalar(10);
+    this.terrain?.onMode(false);
+  }
   setRay() {
     this.camera.updateMatrixWorld(true);this.scene.updateMatrixWorld(true);
     this.ray.setFromCamera(this.pointer,this.camera);
@@ -756,6 +833,8 @@ export class LabEngine {
       if(!this.locked){if(e.button===0)this.captureMouse();return;}
       if(this.state!=='playing'||this.ride)return;
       if(e.button===0&&!this.held&&this.rideTargets.size){const hit=this.aimTarget();if(hit?.ride){this.enterRide(hit);this.updateCrosshair();return;}}
+      if(this.terrain?.map?.isConnected){this.terrain.map.remove();this.terrain.onMode(!!this.walk);return;}
+      if(this.walk){if(e.button===0)this.placePin();return;}
       const obj=this.held||this.pick(),o=this.objects.get(obj);
       if(!this.held&&(e.button===0||e.button===2)){
         const notice=o?.lockedHint?.();if(notice){this.showInteractionNotice(notice);return;}
@@ -778,6 +857,8 @@ export class LabEngine {
     document.addEventListener('mousemove',e=>{
       if(!this.canMove||!this.locked)return;
       if(this.firstPointerMove){this.firstPointerMove=false;if(Math.hypot(e.movementX,e.movementY)>100)return;}
+      // Einzelne Sprünge beim Zentrieren des Betriebssystemzeigers verwerfen.
+      if(Math.abs(e.movementX)>240||Math.abs(e.movementY)>240)return;
       const oldPitch=this.pitch; this.yaw-=e.movementX*.0022;
       this.pitch=clamp(this.pitch-e.movementY*.0022,-Math.PI/2+.025,Math.PI/2-.025);
       this.motion.look+=Math.hypot(e.movementX*.0022,this.pitch-oldPitch);
@@ -786,7 +867,7 @@ export class LabEngine {
     document.addEventListener('pointerlockchange',()=>{
       this.lockPending=false;
       if(this.locked&&!this.canMove){this.releaseMouse();return;}
-      if(!this.locked){this.keys.clear();if(this.ride)this.leaveRide();}
+      if(!this.locked){this.leaveTerrain();this.keys.clear();if(this.ride)this.leaveRide();}
       this.syncHUD();
     });
     document.addEventListener('pointerlockerror',()=>this.captureFailed());
@@ -795,6 +876,7 @@ export class LabEngine {
       e.preventDefault();this.carryDistance=clamp(this.carryDistance+Math.sign(e.deltaY)*.15,.65,this.interactionReach-.15);
     },{passive:false});
     window.addEventListener('keydown',e=>{
+      if(this.walk&&['KeyR','Escape'].includes(e.code)){this.leaveTerrain();return;}
       if(this.ride&&(e.code==='Space'||e.code==='Escape'||e.key==='Escape')){e.preventDefault();if(!e.repeat)this.leaveRide();return;}
       if(!this.canMove||!this.locked)return;
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
@@ -819,6 +901,7 @@ export class LabEngine {
   updateCrosshair() {
     if(!this.crosshair||!this.locked)return;
     if(this.ride){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint();return;}
+    if(this.walk){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint();return;}
     const hit=this.state==='playing'&&!this.held?this.aimTarget():null;
     const distant=!!hit&&(hit.ride?!this.rideReach(hit):(hit.distance>this.interactionReach||!this.withinReach(hit.object)));
     this.crosshair.classList.toggle('hand',!!hit&&!distant);
@@ -1086,6 +1169,7 @@ export class LabEngine {
     this.syncHUD();this.captureMouse();
   }
   stop() {
+    this.leaveTerrain();
     this.researchClose?.(false);
     this.leaveRide();
     this.wallMedia?.powerOff();
@@ -1112,7 +1196,7 @@ export class LabEngine {
   frame(now) {
     const elapsed=Math.max(0,(now-this.lastFrame)/1000);
     const dt=clamp(elapsed,0,.05);this.lastFrame=now;
-    if(this.canMove&&this.locked){if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}
+    if(this.canMove&&this.locked&&!this.terrain?.map?.isConnected){if(this.walk)this.followGround(dt);else if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}
     if(this.state==='playing'||this.state==='escaping')this.updateRotations(elapsed);
     if(this.state==='playing'){
       if(this.locked&&!this.dialogOpen){this.moveHeld();this.updateCrosshair();}
