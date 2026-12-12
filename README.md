@@ -1,6 +1,6 @@
-# Geografie-Escape-Room V1.03 – Wädenswil
+# Geografie-Escape-Room V1.04 – Wädenswil
 Den ZIP-Inhalt mit index.html im Hauptverzeichnis auf GitHub Pages bereitstellen (main, /).
-Three.js 0.170.0 und Addons werden über jsDelivr geladen. Sämtliche Geodaten sind lokal enthalten.
+Die Startdatei index.html enthält die Spielmodule, Three.js, STL und GeoJSON. Sie lädt die Kartenbilder aus assets/maps. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
 
 ## Modell
 Alle vier Räume zeigen das gleiche Gebiet mit unterschiedlichen Ebenen. Die Geometrie entsteht aus swissALTIRegio in LV95. Das 10-m-Raster wurde auf rund 25 m abgetastet. 324 × 473 Höhenpunkte, Überhöhung Faktor 1,6. waedenswil.stl wurde aus waedi-v102.json erzeugt. Dieses Raster wird bei STL-Ladefehlern verwendet. Das ältere Raster mit 4400 Punkten ist nur im Tutorial eine zusätzliche Reserve. Norden liegt beim Start hinten in Richtung Tür.
