@@ -1,5 +1,5 @@
-import { THREE as T, TABLE, box } from './engine.js';
-import { loadRelief } from './relief-loader.js';
+import { THREE as T, TABLE, box } from './engine.js?v=102';
+import { loadRelief } from './relief-loader.js?v=102';
 
 // Private Kapselung der Originalmodule des Kartenprojektors v5.10
 const modules = {};
@@ -1561,59 +1561,19 @@ root.GrossreliefRoads={VERSION,roadClass,classify,read,paint,canvas};
 })(modules);
 
 const {GrossreliefCore:core,GrossreliefRoads:roads,GrossreliefHydro:hydro}=modules;
-const labels=['','Gelände','Höhenlinien','Gewässer','Strassen','Grenzen','Siedlungen','Namen','Wald','Gitternetz'];
-const river=x=>300+66*Math.sin(x/120);
-function paintExample(c,id,grid,code){
-  function line(points,color,width){
-    c.beginPath();for(const [x,y] of points)c.lineTo(x,y);
-    c.strokeStyle=color;c.lineWidth=width;c.stroke();
-  }
-  function text(s,x,y,size=28){
-    c.font='bold '+size+'px sans-serif';c.textAlign='center';
-    c.lineWidth=6;c.strokeStyle='white';c.strokeText(s,x,y);
-    c.fillStyle='#142f43';c.fillText(s,x,y);
-  }
-  const pts=Array.from({length:201},(_,i)=>[i*6,river(i*6)]);
-  if(id===1||id===2){
-    for(let j=0;j<100;j++)for(let i=0;i<200;i++){
-      const n=j*201+i,v=grid[n],b=Math.floor(v/12);
-      c.fillStyle=id===1?'hsl('+(105-v*.55)+' 30% '+(38+v*.31)+'%)':
-        (Math.floor(grid[n+1]/12)!==b||Math.floor(grid[n+201]/12)!==b?'#b69064':'#fff8df');
-      c.fillRect(i*6,j*6,6,6);
-    }
-  }
-  if(id===3){
-    line(pts,'#007bc1',13);
-    c.beginPath();c.ellipse(1100,321,96,55,-.3,0,7);c.fillStyle='#007bc1';c.fill();
-    if(code)text(code,600,river(600)-24,55);
-  }
-  if(id===4){
-    const path=pts.map(([x,y])=>[x,y+(x<500?65:x>700?-65:(600-x)*.65)]);
-    line(path,'#653b25',17);line(path,'#ffce71',10);
-  }
-  if(id===5){c.setLineDash([22,10]);line([[420,0],[530,200],[470,420],[550,600]],'#ae3277',7);c.setLineDash([]);}
-  if(id===6)for(const x of [315,860])for(let i=0;i<12;i++){
-    c.fillStyle='#683d34';c.fillRect(x+(i%4)*23,river(x)+(x<500?80:-130)+Math.floor(i/4)*20,16,13);
-  }
-  if(id===7){text('Au',350,river(315)+175);text('Berg',889,river(860)-146);text('Talsee',1090,324);}
-  if(id===8)for(let i=0;i<210;i++){
-    c.fillStyle='#387858';c.beginPath();c.arc(100+i*47%950,105+52*Math.sin(i*47%950/100)+i*29%67,14,0,7);c.fill();
-  }
-  if(id===9)for(let i=0;i<=1200;i+=100){
-    line([[i,0],[i,600]],'#46547d88',2);line([[0,i],[1200,i]],'#46547d88',2);
-  }
-}
+const labels=['','Luftbild','Landeskarte','Gewässer','Strassen','Gemeindegrenzen','Gebäude','Namen','Wald','Schummerung'];
+const localMaps=Object.fromEntries(labels.slice(1).map((_,i)=>[i+1,'./assets/maps/'+(i+1)+'.png']));
 async function read(url,signal){
   const r=await fetch(new URL(url,import.meta.url),{signal});
   if(!r.ok)throw Error(url+' HTTP '+r.status);
   return r;
 }
 export class ProjectorEngine {
-  constructor(relief,{layout,layers=[],signal,example=null,code}={}){
+  constructor(relief,{layout,layers=[],signal,code}={}){
     this.relief=relief;this.signal=signal;this.layout=layout;this.active=new Set(layers);
-    this.example=example;this.code=code;this.painters=new Map();
-    this.canvas=document.createElement('canvas');this.canvas.width=1200;this.canvas.height=600;
-    this.texture=new T.CanvasTexture(this.canvas);this.texture.colorSpace=T.SRGBColorSpace;
+    this.code=code;this.painters=new Map();
+    this.canvas=document.createElement('canvas');this.canvas.width=1200;this.canvas.height=1754;
+    this.texture=new T.CanvasTexture(this.canvas);this.texture.anisotropy=8;this.texture.colorSpace=T.SRGBColorSpace;
     this.material=new T.MeshStandardMaterial({map:this.texture,roughness:1,side:T.DoubleSide});
     this.originals=relief.meshes.map(m=>{
       const g=m.geometry,old=[m.material,g.attributes.uv];
@@ -1626,14 +1586,14 @@ export class ProjectorEngine {
   async loadRaster(id,url){
     const image=new Image();image.crossOrigin='anonymous';image.src=new URL(url,import.meta.url);
     await image.decode();this.signal?.throwIfAborted();
-    this.painters.set(id,c=>c.drawImage(image,0,0,1200,600));this.render();
+    this.painters.set(id,c=>c.drawImage(image,0,0,1200,1754));
   }
   loadWMS(id,url){return this.loadRaster(id,url);}
   async loadGeoJSON(id,url,{role}={}){
     const json=await (await read(url,this.signal)).json();
     if(id!==3&&id!==4)throw Error('GeoJSON nur für Gewässer und Strassen.');
     const data=id===4?roads.read(json):hydro.fromGeojson(json,role);
-    this.painters.set(id,c=>(id===4?roads.paint:hydro.paintCanvas)(c,data,this.layout.bbox_lv95,1200,600));
+    this.painters.set(id,c=>(id===4?roads.paint:hydro.paintCanvas)(c,data,this.layout.bbox_lv95,1200,1754));
     this.render();
   }
   setCalibration(corners){this.matrix=core.homography(corners);this.project();}
@@ -1661,22 +1621,24 @@ export class ProjectorEngine {
   setLayer(id,on){if(on)this.active.add(id);else this.active.delete(id);this.render();}
   toggleLayer(id){this.setLayer(id,!this.active.has(id));}
   render(){
-    const c=this.canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,1200,600);
-    for(let id=1;id<=9;id++)if(this.active.has(id)){
+    const c=this.canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,1200,1754);
+    for(const id of [1,2,9,8,5,6,4,3,7])if(this.active.has(id)){
+      if(id===9&&(this.active.has(1)||this.active.has(2)))c.globalAlpha=.36;
       c.save();
       if(this.painters.has(id))this.painters.get(id)(c);
-      else if(this.example)paintExample(c,id,this.example,this.code);
-      c.restore();
+
+      c.restore();c.globalAlpha=1;
     }
-    if(this.example){
-      c.fillStyle='#143748';c.fillRect(0,0,365,40);
-      c.font='bold 22px sans-serif';c.fillStyle='white';c.fillText('ÜBUNGSTAL   /   FIKTIV      N ↑',14,28);
+    if(this.code&&this.active.has(3)){
+      c.save();c.translate(865,282);c.rotate(.52);
+      c.fillStyle='#093b64';c.font='bold 74px sans-serif';c.textAlign='center';
+      c.fillText('ZÜRICHSEE',0,0);c.restore();
     }
     this.texture.needsUpdate=true;
   }
   dispose(){
     this.relief.meshes.forEach((m,i)=>{m.material=this.originals[i][0];m.geometry.setAttribute('uv',this.originals[i][1]);});
-    this.material.dispose();this.texture.dispose();
+    this.canvas.remove();this.material.dispose();this.texture.dispose();
   }
 }
 
@@ -1685,35 +1647,68 @@ export function buildMapRoom(engine,config){
   const abort=new AbortController(),signal=abort.signal;
   let projector,relief,openedAt;
   engine.sign.draw(title.toUpperCase());
-  engine.camera.position.set(0,1.7,1.52);engine.pitch=-.56;engine.applyView();
+  engine.setMainTableSize(2.06,2.92);
+  engine.camera.position.set(0,1.7,2.22);engine.pitch=-.46;engine.applyView();
   const hint=s=>engine.setTask(testDoor?'lab':1,s);
   hint('Kartentisch wird vorbereitet …');
   const keys=e=>{
-    if(!projector||!engine.locked||engine.dialogOpen||e.repeat||!/^Digit[1-9]$/.test(e.code))return;
-    const id=Number(e.code.slice(-1));projector.toggleLayer(id);
+    if(e.code==="Escape")projector?.canvas.remove();
+    if(!projector||!engine.locked||engine.dialogOpen||e.repeat)return;
+    if(e.code==='KeyM'){
+      const map=projector.canvas;
+      if(map.isConnected)map.remove();
+      else {
+        map.style.cssText='position:fixed;inset:0;margin:auto;height:90vh;width:auto;max-width:98vw;object-fit:contain;z-index:7;box-shadow:0 0 0 100vmax #071527da;pointer-events:none';
+        document.body.append(map);
+      }
+      return;
+    }
+    if(!/^Digit[1-9]$/.test(e.code))return;
+    const id=Number(e.code.slice(-1));
+    if(id<=2)projector.active.delete(3-id);
+    projector.toggleLayer(id);
     engine.audio.play('click');
-    hint(labels[id]+(projector.active.has(id)?' ein. ':' aus. ')+(testDoor?task:projector.active.has(3)?'Lies das Wort am Fluss und klicke auf das Relief.':task));
+    hint(labels[id]+(projector.active.has(id)?' ein. ':' aus. ')+(testDoor?task:projector.active.has(3)?'Klicke auf das Relief und gib den Namen des grössten Sees ein.':task));
   };
   window.addEventListener('keydown',keys);
-  engine.setCleanup(()=>{abort.abort();window.removeEventListener('keydown',keys);projector?.dispose();relief?.dispose();});
+  const hideMap=()=>{if(!engine.locked)projector?.canvas.remove();};
+  document.addEventListener("pointerlockchange",hideMap);
+  engine.setCleanup(()=>{document.removeEventListener("pointerlockchange",hideMap);abort.abort();window.removeEventListener('keydown',keys);projector?.dispose();relief?.dispose();});
   engine.setUpdate(dt=>{if(testDoor&&openedAt&&performance.now()-openedAt>4000)engine.completeLevel();});
   (async()=>{
     const info=core.parseLayoutCsv(await (await read(layout,signal)).text());
-    const grid=config.example? (await (await read(sources[0],signal)).json()).values_mm:null;
-    relief=await loadRelief(sources,{width:3,depth:1.5,signal,layout:info});
+
+    relief=await loadRelief(sources,{width:1.93,depth:2.82,signal,layout:info});
     signal.throwIfAborted();
     relief.root.position.y=TABLE.y+.006;
+    // Seitenflächen direkt an den vier Rändern des Originalrasters.
+    if(relief.format==='json'){
+      const {cols,rows}=relief.meta, a=relief.meshes[0].geometry.attributes.position;
+      const ring=[],stride=cols+1,vertices=[];
+      for(let i=0;i<cols;i++)ring.push(i);
+      for(let i=0;i<rows;i++)ring.push(i*stride+cols);
+      for(let i=cols;i>0;i--)ring.push(rows*stride+i);
+      for(let i=rows;i>0;i--)ring.push(i*stride);
+      const point=i=>[a.getX(i),a.getY(i),a.getZ(i)];
+      ring.forEach((n,i)=>{
+        const u=point(n),v=point(ring[(i+1)%ring.length]),l=[u[0],0,u[2]],r=[v[0],0,v[2]];
+        vertices.push(...u,...v,...l,...l,...v,...r);
+      });
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();
+      relief.meshes[0].add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x967654,side:T.DoubleSide})));
+    }
     engine.register(relief.root,{solid:false,interactive:true,onClick(){
-      if(testDoor)return;
+      projector?.canvas.remove();if(testDoor)return;
       if(!projector?.active.has(3)){hint('Drücke zuerst die Taste 3 für die Gewässer.');return;}
-      engine.requestCode({title:'Welches Wort steht am Fluss?',check:s=>s.trim().toUpperCase()===code});
+      engine.requestCode({title:'Wie heisst der grösste See auf dem Relief?',check:s=>s.trim().toUpperCase().replaceAll("Ü","UE")===code});
     }});
-    projector=new ProjectorEngine(relief,{layout:info,layers,signal,example:grid,code:testDoor?null:code});
-    for(const [key,url] of Object.entries(config.maps??{})){
+    projector=new ProjectorEngine(relief,{layout:info,layers,signal,code:testDoor?null:code});
+    await Promise.all(Object.entries(config.maps??localMaps).map(async ([key,url])=>{
       const id=Number(key);
       if(/\.geojson$/i.test(url))await projector.loadGeoJSON(id,url);
       else await projector.loadRaster(id,url);
-    }
+    }));
+    signal.throwIfAborted();projector.render();
     openedAt=performance.now();hint(task+(testDoor?' Die Testtür öffnet sich automatisch.':''));
   })().catch(e=>{if(!signal.aborted)hint('Kartendaten prüfen. '+e.message);});
 }

@@ -1,36 +1,41 @@
-# Geografie-Escape-Room V1.00
-Autor des Lernprojekts – Reto Speerli
+# Geografie-Escape-Room V1.02 – Wädenswil
+Den ZIP-Inhalt mit index.html im Hauptverzeichnis auf GitHub Pages bereitstellen (main, /).
+Three.js 0.170.0 und Addons werden über jsDelivr geladen. Sämtliche Geodaten sind lokal enthalten.
 
-Den entpackten Inhalt direkt im Hauptverzeichnis des eigenen Repositorys ablegen.
-GitHub Pages unter Settings → Pages → Deploy from a branch → main → / (root).
-Lokal mit einem HTTP-Server öffnen, zum Beispiel mit python -m http.server 8000.
-Three.js 0.170.0 und Addons werden von jsDelivr geladen. Keine Verbindung zu anderen Spiel-Repositories erforderlich.
+## Modell
+Alle vier Räume zeigen das gleiche Gebiet mit unterschiedlichen Ebenen. Die Geometrie entsteht aus swissALTIRegio in LV95. Das 10-m-Raster wurde auf rund 25 m abgetastet. 324 × 473 Höhenpunkte, Überhöhung Faktor 1,6. Das ältere Raster mit 4400 Punkten ist als Ersatz enthalten. Norden liegt beim Start hinten in Richtung Tür.
+- https://retospeerli.github.io/kartenprojektor/stl/relief-heightmap.json
+- https://retospeerli.github.io/kartenprojektor/examples/layout.csv
+- EPSG 2056, West 2688195.741, Süd 1223420.776, Ost 2696260.006, Nord 1235210.135
+- Virtuelles Modell 1.929 × 2.820 m. Maximalhöhe über Tisch rund 34 cm.
 
-## Probelauf
-Spielername mit mindestens sechs Buchstaben eingeben. Mit WASD oder Pfeiltasten gehen.
-Mit der Maus zielen, mit Esc freigeben. Im Tutorial Taste 3 drücken, auf das Relief klicken und DELTA eingeben.
-Seitlich am Tisch vorbeigehen und durch die Tür laufen. Den persönlichen Code mit Level und Namen notieren.
-In den drei Testräumen startet die Türöffnung vier Sekunden nach dem Laden.
-Die Zifferntasten 1 bis 9 über den Buchstaben schalten die Ebenen auch nach der Öffnung um.
-1 Gelände, 2 Höhenlinien, 3 Gewässer, 4 Strassen, 5 Grenzen, 6 Siedlungen, 7 Namen, 8 Wald, 9 Gitternetz.
+## Steuerung
+Spielername aus mindestens sechs Buchstaben. Maus und WASD oder Pfeiltasten, Linksklick aufs Modell, Esc für Mausfreigabe.
+M schaltet die grosse Kartenansicht um. 1 und 2 ersetzen einander. Alle übrigen Ebenen lassen sich kombinieren.
+Tutorial – Taste 3, Relief anklicken und ZÜRICHSEE oder ZUERICHSEE eingeben.
+Gehe am Tisch vorbei und durch die Tür. Notiere Level, Name und Zugangscode. Die drei Testtüren öffnen vier Sekunden nach dem Laden automatisch.
 
-## Eigene Karten
-Alle vier Räume verwenden dasselbe fiktive Übungstal. Die LV95-Grenzen sind Testwerte.
-In level1.js bis level3.js je Raum example auf false setzen, layout und sources ändern.
-Beispiel für die Felder in buildMapRoom, mit eigenen Dateien im jeweiligen Ordner
+## Kartendaten
+© Bundesamt für Landestopografie swisstopo, https://wms.geo.admin.ch/
+Lokale PNG-Ausschnitte mit 1200 × 1754 Pixeln, jeweils identische LV95-Grenzen.
+1 Luftbild ch.swisstopo.swissimage
+2 Landeskarte ch.swisstopo.swisstlm3d-karte-farbe
+3 Gewässer ch.swisstopo.swisstlm3d-gewaessernetz
+4 Strassen ch.swisstopo.swisstlm3d-strassen
+5 Gemeindegrenzen ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill
+6 Gebäude ch.swisstopo.vec25-gebaeude
+7 Namen ch.swisstopo.swissnames3d
+8 Wald ch.swisstopo.swisstlm3d-wald
+9 Schummerung ch.swisstopo.swissalti3d-reliefschattierung
 
-    example: false,
-    layout: './assets/maps/layout.csv',
-    sources: ['./assets/reliefs/gebiet.glb','./assets/reliefs/gebiet.stl','./assets/reliefs/relief-heightmap.json'],
-    maps: {1:'./assets/maps/luftbild.jpg',2:'./assets/maps/karte.png',4:'./assets/maps/strassen.geojson'},
+Die PNG-Ebenen zeigen die WMS-Darstellung einschliesslich kleiner Bäche und Nebenstrassen.
+Für gefilterte Vektordaten können die Ebenen 3 und 4 durch passende LV95-GeoJSON-Dateien ersetzt werden.
+Die Ausgangsebenen werden in level0.js bis level3.js eingestellt.
 
-Alle Quellen müssen denselben nordorientierten Ausschnitt zeigen. Nur eine vollständige STL pro Gebiet.
-Höhenraster im Format grossrelief-heightmap-v1. GLB mit Y oben, STL mit Z oben.
-Raster als PNG/JPG oder vollständige WMS-GetMap-URL mit CORS-Freigabe.
-GeoJSON in LV95 für die kuratierten Gewässer des Kartenprojektors v5.10 und swissTLM3D-Strassen ab 6 m.
-Bei eigenen Tutorialkarten muss das Lösungswort auf der Gewässerkarte zu finden sein.
-Die Kalibrierung per setCalibration (normierte Eckpunkte NW, NO, SO, SW mit x und y)
-und setProjectorHeight (virtuelle Meter) ist optional und standardmässig ausgeschaltet.
-Die virtuelle Karte ist direkt auf das Relief gelegt. Keine physische Beamer-Kalibrierung getestet.
-Die Testtüren werden über PLACEHOLDER gesteuert. Für echte Rätsel in den Levelmodulen die
-eigene Lösungsprüfung einbauen und nach Erfolg engine.completeLevel() aufrufen.
+Höhendaten © swisstopo, https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/
+https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2685-1214/swissaltiregio_2685-1214_2056_5728.xyz.zip
+https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2685-1224/swissaltiregio_2685-1224_2056_5728.xyz.zip
+https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2685-1234/swissaltiregio_2685-1234_2056_5728.xyz.zip
+https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2695-1214/swissaltiregio_2695-1214_2056_5728.xyz.zip
+https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2695-1224/swissaltiregio_2695-1224_2056_5728.xyz.zip
+https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio_2695-1234/swissaltiregio_2695-1234_2056_5728.xyz.zip
