@@ -124,7 +124,7 @@
     <div class="panel start-panel">
       <div class="tag">V1.00 · Tutorial + 3 Labore</div>
       <h1 id="startTitle">Geografie-<br>Escape-Room</h1>
-      <p class="muted">Erkunde das Relief am Kartentisch. Vergleiche Gewässer, Strassen und Höhen, um die Türen zu öffnen.</p>
+      <p class="muted">Erkunde ein fiktives Tal am Kartentisch. Löse zuerst das Tutorial. In den drei Testräumen öffnet sich die Tür automatisch.</p>
       <div id="preview" hidden>
         <strong>Reliefvorschau · Spielstart und Login folgen im nächsten Ausbauschritt.</strong>
         <label for="modelFile">Lokale Datei wählen · GLB, STL oder Höhenraster</label>
@@ -158,17 +158,13 @@
       <div class="tag" id="instructionLevel"></div>
       <h2 id="instructionTitle">Dein Forschungsauftrag</h2>
       <p id="instructionIntro">Beobachte genau, stelle Vermutungen auf und überprüfe sie durch eigene Experimente.</p>
-      <p class="muted">Nutze die Lehrtafeln und, sofern vorhanden, die Lernvideos im Raum. Verändere möglichst nur eine Sache auf einmal und beobachte, was sich dadurch verändert.</p>
+      <p class="muted">1 Gelände · 2 Höhenlinien · 3 Gewässer · 4 Strassen · 5 Grenzen · 6 Siedlungen · 7 Namen · 8 Wald · 9 Gitternetz</p>
       <ul>
         <li><strong>Maus:</strong> Umsehen und mit dem Fadenkreuz zielen.</li>
         <li><strong>Pfeiltasten / WASD:</strong> Vorwärts, rückwärts und seitwärts gehen.</li>
-        <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">2,40</span> m), nimm den Gegenstand auf und klicke erneut zum Absetzen.</li>
-        <li><strong>Klick auf einen Schalter:</strong> Gerät ein- oder ausschalten (bei beweglichen Geräten auch Rechtsklick).</li>
-        <li><strong>Q / E:</strong> Ausgewähltes Objekt horizontal drehen (Schrittweite je nach Objekt).</li>
-        <li><strong>R / F und T / G:</strong> Objekt nach vorne/hinten oder seitlich kippen. Warte jeweils, bis die Drehung beendet ist.</li>
+        <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">2,40</span> m), ziele im Tutorial auf das Relief und klicke für die Code-Eingabe.</li>
         <li><strong>Ausgang:</strong> Wenn die Tür offen ist, gehe selbst hindurch. Erst dann erhältst du deinen nächsten Code.</li>
         <li><strong>Am Kartentisch</strong> Mit 1 bis 9 blendest du Kartenebenen ein und aus.</li>
-        <li><strong>Mausrad:</strong> Gehaltenen Gegenstand näher heranholen oder weiter wegschieben.</li>
         <li><strong>Esc:</strong> Maus freigeben, etwa für «Raum zurücksetzen». Ins Labor klicken, um weiterzuforschen.</li>
       </ul>
       <p class="muted">Notiere nach jedem Labor den neuen Code zusammen mit deinem Spielernamen und der Levelnummer.</p>
@@ -213,7 +209,6 @@
     Ziehen zum Drehen · Mausrad zum Zoomen <button id="closeView">Schliessen</button>
   </dialog>
   <script type="module">
-  <script type="module">
     // Die HTML-Datei enthält nur die UI und die Ablaufsteuerung.
     const $ = id => document.getElementById(id);
     const screens = ['start','instructions','success','fatal','codeDialog','quizDialog'];
@@ -221,7 +216,7 @@
       for (const id of screens) $(id).hidden = id !== screen;
       $('reset').hidden = screen !== null;
     }
-    const GAME_READY = false; // Auf true setzen, sobald Engine, Crypto und Level 0–3 vorliegen.
+    const GAME_READY = true; // Auf true setzen, sobald Engine, Crypto und Level 0–3 vorliegen.
     async function preview(){
       const status=$('previewStatus');
       try {
@@ -399,7 +394,7 @@
         pendingBlack=fromBlack; player = name; level = number;
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial':`Labor ${level} von ${LEVEL_COUNT}`;
 
-        $('reachValue').textContent=(number===0)?'2,40':'1,80';
+        $('reachValue').textContent="2,40";
         $('instructionIntro').textContent=levelModules[number].INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
 
         show('instructions'); $('go').focus();
@@ -422,7 +417,7 @@
       }
       function showSuccess() {
         const last = level === LEVEL_COUNT;
-        $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Platzhalter durchlaufen`:level===0?'Tutorial geschafft':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
+        $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Testraum abgeschlossen`:level===0?'Tutorial geschafft':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
         $('successTitle').textContent = last ? 'Du hast alle Labore geschafft!' : 'Du hast das Labor verlassen!';
         $('successText').textContent = last ? 'Du hast den Geografie-Escape-Room gelöst.' : `Dein Zugangscode für Labor ${level + 1}:`;
         $('codeBlock').hidden = last;
@@ -474,13 +469,13 @@
       $('doorForm').addEventListener('submit',e=>{
         e.preventDefault(); if(!activeCode)return;
         if(activeCode.submit($('doorCode').value)){activeCode=null;show(null);engine.captureMouse();}
-        else {$('doorError').textContent=activeCode.numeric?'Der Code stimmt noch nicht. Prüfe deine Beobachtungen und versuche es erneut.':'Der Code stimmt noch nicht. Schau nochmals genau auf die Wand.';$('doorCode').select();}
+        else {$('doorError').textContent=activeCode.numeric?'Der Code stimmt noch nicht. Prüfe deine Beobachtungen und versuche es erneut.':'Der Code stimmt noch nicht. Schau nochmals auf den Kartentisch.';$('doorCode').select();}
       });
       function closeCode(){if(!activeCode)return;const request=activeCode;activeCode=null;show(null);request.cancel();}
       $('doorCancel').addEventListener('click',closeCode);
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeCode){e.preventDefault();closeCode();}});
       $('go').addEventListener('click',()=>{const fromBlack=pendingBlack;pendingBlack=false;startLevel(fromBlack);});
-      const restart=()=>{engine.stop();if(level===1)prepare(player,level);else startLevel();};
+      const restart=()=>{engine.stop();startLevel();};
       $('reset').addEventListener('click',restart);
       $('next').addEventListener('click', () => { if (level < LEVEL_COUNT) { prepare(player,level+1,true); } });
       document.querySelectorAll('.home').forEach(b => b.addEventListener('click', home));
