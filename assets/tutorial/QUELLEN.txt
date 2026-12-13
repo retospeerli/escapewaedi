@@ -1,0 +1,3 @@
+Karten: © swisstopo und beteiligte Bundesämter, https://www.geo.admin.ch/
+Eigene Kartenbilder: lokal vom Benutzer geladen
+Koordinatensystem neuer Karten: EPSG:2056 (LV95)
