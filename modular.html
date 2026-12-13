@@ -218,7 +218,7 @@
         <li><strong>Pfeiltasten / WASD:</strong> Vorwärts, rückwärts und seitwärts gehen.</li>
         <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">5,00</span> m), klicke eine Tafel an und setze sie auf das Relief. Erneut anklicken zum Versetzen. Q legt die ausgewählte Tafel zurück.</li>
         <li><strong>Ausgang:</strong> Wenn die Tür offen ist, gehe selbst hindurch. Erst dann erhältst du deinen nächsten Code.</li>
-        <li><strong>Am Kartentisch</strong> Klicke zum Prüfen auf den roten Buzzer rechts neben dem Tisch. Danach zeigt ein Klick auf eine Tafel ihre Lösung. Drücke den Buzzer erneut, um weiterzuspielen.</li>
+        <li id="checkInfo"><strong>Am Kartentisch</strong> Klicke zum Prüfen auf den roten Buzzer rechts neben dem Tisch. Danach zeigt ein Klick auf eine Tafel ihre Lösung. Drücke den Buzzer erneut, um weiterzuspielen.</li>
         <li><strong>Esc:</strong> Maus freigeben, etwa für «Raum zurücksetzen». Ins Labor klicken, um weiterzuforschen.</li>
       </ul>
       <p class="muted">Notiere nach jedem Labor den neuen Code zusammen mit deinem Spielernamen und der Levelnummer.</p>
@@ -448,6 +448,9 @@
         pendingBlack=fromBlack; player = name; level = number;
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial':`Labor ${level} von ${LEVEL_COUNT}`;
 
+        $('checkInfo').textContent=number===0
+          ?'Drücke den roten Buzzer einmal. Jede Punktzahl reicht. Klicke dann neben der Tür auf das blinkende Fragezeichen.'
+          :'Klicke zum Prüfen auf den roten Buzzer rechts neben dem Tisch. Danach zeigt ein Klick auf eine Tafel ihre Lösung. Drücke den Buzzer erneut, um weiterzuspielen.';
         $('reachValue').textContent="5,00";
         $('instructionIntro').textContent=levelModules[number].INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
 
@@ -523,7 +526,7 @@
       $('doorForm').addEventListener('submit',e=>{
         e.preventDefault(); if(!activeCode)return;
         if(activeCode.submit($('doorCode').value)){activeCode=null;show(null);engine.captureMouse();}
-        else {$('doorError').textContent=activeCode.numeric?'Der Code stimmt noch nicht. Prüfe deine Beobachtungen und versuche es erneut.':'Der Code stimmt noch nicht. Schalte am Tisch die Gewässer ein.';$('doorCode').select();}
+        else {$('doorError').textContent=activeCode.numeric?'Der Code stimmt noch nicht. Prüfe deine Beobachtungen und versuche es erneut.':'Versuche es nochmals. Der Name beginnt mit Zürich.';$('doorCode').select();}
       });
       function closeCode(){if(!activeCode)return;const request=activeCode;activeCode=null;show(null);request.cancel();}
       $('doorCancel').addEventListener('click',closeCode);

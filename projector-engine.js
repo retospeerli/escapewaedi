@@ -1931,7 +1931,34 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   let index=0,hand=-1,placed=Array(count).fill(null),results=null,total=0,done=false,arms=false,queue=[],message='';
   const current=()=>arms?queue[index]:tasks[index];
   const amount=()=>(forest||tutorial?placed:placed.slice(0,required)).filter(Boolean).length;
-  const complete=()=>amount()>=required&&(!tutorial||seen.size===order.length);
+  const city=tutorial?tasks.findIndex(t=>t.theme===3&&t.name==='Wädenswil'):-1;
+  const wrong=[2691800,1227580];
+  const walked=()=>engine.motion.forward+engine.motion.back+engine.motion.left+engine.motion.right>=.3;
+  const looked=()=>engine.motion.look>=.09;
+  const shortWalk=.016;
+  let jumped=false,lastInstruction='';
+  const moved=()=>placed[city]&&Math.hypot(placed[city].p[0]-wrong[0],placed[city].p[1]-wrong[1])>1;
+  const complete=()=>amount()>=required&&(!tutorial||(walked()&&looked()&&jumped&&seen.size===order.length&&moved()));
+  const question=tutorial?config.questionButton(engine,()=>{
+    if(!results||done||engine.dialogOpen)return;
+    engine.requestCode({title:'Wie heisst der grösste See auf dem Relief?',
+      check:v=>{
+        if(v.trim().normalize('NFC').toUpperCase().replaceAll('Ü','UE')!==config.code)return false;
+        done=true;return true;
+      }});
+  }):null;
+  function instruction(){
+    if(results)return (total>=250?'Super!':total>=150?'Gut!':'Da musst du noch üben.')+' Klicke auf das blinkende ? neben der Tür.';
+    if(engine.walk)return !jumped&&(engine.walk.travel||0)<shortWalk?'Gehe mit WASD oder den Pfeiltasten über das Relief.':'Springe mit der Leertaste herunter.';
+    if(!walked())return 'Laufe mit WASD oder den Pfeiltasten und schau dich mit der Maus um.';
+    if(!looked())return 'Schau dich mit der Maus um.';
+    if(!jumped)return 'Springe mit Rechtsklick auf das Relief.';
+    if(seen.size<order.length)return 'Probiere Schalter '+order.find(id=>!seen.has(id))+' am Tisch aus. ('+seen.size+'/10)';
+    if(hand>=0)return 'Setze die Tafel '+tasks[hand].name+' auf das Relief.';
+    if(!moved())return 'Klicke die Tafel Wädenswil an und versetze sie.';
+    if(amount()<3)return amount()+'/3 Tafeln gesetzt · Hole eine weitere Tafel.';
+    return 'Drücke den roten Buzzer.';
+  }
   const locked=id=>!!results||done||!allowed.includes(id)||(!tutorial&&id===0);
   function select(id){
     if(locked(id))return;
@@ -1946,6 +1973,9 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   function take(i){
     if(done||arms)return;
     if(results){if(results[i]){index=i;revealed=true;refresh();}return;}
+    if(tutorial&&i!==city&&!placed[i]&&(!moved()||amount()>=3)){
+      message=!moved()?'Versetze zuerst die Tafel Wädenswil.':'Drei Tafeln stehen bereits. Drücke den Buzzer.';status();return;
+    }
     hand=hand===i?-1:i;index=i;message='';
     refresh();
   }
@@ -1972,7 +2002,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   const preview=document.createElement('img');preview.className='crestHUD';preview.hidden=true;preview.alt='Gesuchtes Wappen';
   document.body.append(preview);
   function action(){
-    if(tutorial&&results)return total>=minimum?'Türfrage':'Tafeln korrigieren';
+    if(tutorial&&results)return 'Zur Tür';
     if(results)return total<minimum?'Nochmals versuchen':region&&!arms?'Weiter zu den Wappen':'Zur Tür';
     if(arms&&!complete())return 'Zuordnen';
     return 'Alle prüfen';
@@ -1981,14 +2011,14 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     const t=current(),r=results?.[index];
     const counter=amount()+' / '+required+' Tafeln gesetzt';
     const scoreText=total.toLocaleString('de-CH',{maximumFractionDigits:1})+' Punkte';
-    const heading=results?scoreText:
-      tutorial&&seen.size<10?seen.size+' / 10 Schalter ausprobiert':
+    const heading=tutorial?instruction():results?scoreText:
       arms?amount()+' / '+required+' Wappen gesetzt':
       hand>=0?'Setze die Tafel auf das Relief.':
       complete()&&!forest?'Drücke den roten Buzzer.':
       forest?amount()+' Tafeln gesetzt':counter;
     const clue='Klicke eine Tafel an, um die Lösung auf dem Relief zu sehen.';
-    const info=results?scoreText+'\n'+clue:message||heading;
+    if(tutorial)lastInstruction=heading;
+    const info=tutorial?(results?heading:message||heading):results?scoreText+'\n'+clue:message||heading;
     setBuzzer(action());
     ui('b').textContent=heading;
     ui('h2').textContent=hand>=0?t.name:results&&revealed?t.name:'';
@@ -2166,7 +2196,17 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     }
     if(tasks[index].blank)return edit({p,point});
     placed[index]={p,point};hand=-1;message='';refresh();
-  },()=>{projector.render();status();});
+  },(on,reason,travel)=>{
+    if(tutorial&&!on&&reason==='Space'&&travel>=shortWalk)jumped=true;
+    message='';projector.render();status();
+  });
+  if(tutorial){
+    placed[city]={p:wrong,point:world(wrong)};
+    engine.terrain.tutorialTick=now=>{
+      question.tick(now);
+      if(!done&&instruction()!==lastInstruction){message='';status();}
+    };
+  }
   engine.terrain.map=map;
   if(region)fixed.forEach(t=>t.world=world(t.anchor));
   function closeAtlas(resume=true){
@@ -2188,17 +2228,10 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     if(point)engine.placePin({point});
   };
   function advance(){
-    if(done)return;
+    if(done||(tutorial&&results))return;
+    if(tutorial&&!complete()){message='';status();return;}
     if(hand>=0){message='Setze die Tafel oder lege sie mit Q zurück.';status();return;}
     revealed=false;
-    if(tutorial&&results){
-      if(total>=300){
-        closeAtlas(false);engine.leaveTerrain();
-        engine.requestCode({title:'Wie heisst der grösste See auf dem Relief?',
-          check:v=>v.trim().toUpperCase().replaceAll('Ü','UE')===config.code});
-      }else{results=null;message='Versetze die Tafeln.';refresh();}
-      return;
-    }
     if(results&&total>=minimum&&(!region||arms)){
       done=true;preview.hidden=true;closeAtlas(false);engine.leaveTerrain();engine.completeLevel();return;
     }
@@ -2222,10 +2255,10 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     results=placed.map((v,i)=>!v?null:arms?{points:tasks[v.slot]===queue[i]?100:0}:
       tasks[i].blank?jokerScore(v.p,answers[i].name,catalog,duplicates.has(i)):
       {...score(v.p,tasks[i].geometry,config.tolerance,tasks[i].radius||0),target:tasks[i]});
-    minimum=tutorial?300:forest?700:60*results.filter(Boolean).length;
+    minimum=tutorial?0:forest?700:60*results.filter(Boolean).length;
     total=results.reduce((sum,r)=>sum+(r?.points||0),0);
     index=results.findIndex(r=>r&&r.points<100);if(index<0)index=results.findIndex(Boolean);
-    engine.leaveTerrain();refresh();
+    question?.show();engine.leaveTerrain();refresh();
   }
   dlg.oncancel=ev=>{ev.preventDefault();closeAtlas();};
   ui('.back').onclick=()=>closeAtlas();
@@ -2244,6 +2277,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     },
     key(key){
       if(key==='KeyQ'&&hand>=0&&!results&&!arms){
+        if(tutorial&&hand===city){hand=-1;message='';refresh();return;}
         placed[hand]=null;if(tasks[hand].blank)tasks[hand].name='Joker '+(hand-base+1);
         hand=-1;message='';refresh();return;
       }

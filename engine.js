@@ -863,6 +863,7 @@ export class LabEngine {
       const edge=this.groundHit(origin.clone().add(v(dx*w.radius,0,dz*w.radius)),down);
       if(edge)floor=Math.max(floor,edge.point.y-w.radius);
     }
+    if(dt>0)w.travel=(w.travel||0)+Math.hypot(c.x-h.point.x,c.z-h.point.z);
     c.copy(h.point);c.y=floor+w.eye;
   }
   placePin(hit=this.aimGround()){
@@ -936,13 +937,13 @@ export class LabEngine {
     };
     this.setUpdate(update);update();
   }
-  leaveTerrain(){
+  leaveTerrain(reason){
     if(!this.walk)return;
     const w=this.walk;this.walk=null;this.keys.clear();
     this.camera.position.copy(w.origin);this.camera.near=w.near;this.camera.updateProjectionMatrix();
     this.pitch=w.pitch;this.yaw=w.yaw;this.applyView();
     if(this.pin)this.pin.scale.setScalar(10);
-    this.terrain?.onMode(false);
+    this.terrain?.onMode(false,reason,w.travel||0);
   }
   setRay() {
     this.camera.updateMatrixWorld(true);this.scene.updateMatrixWorld(true);
@@ -1036,7 +1037,7 @@ export class LabEngine {
       e.preventDefault();this.carryDistance=clamp(this.carryDistance+Math.sign(e.deltaY)*.15,.65,this.interactionReach-.15);
     },{passive:false});
     window.addEventListener('keydown',e=>{
-      if(this.walk&&!this.dialogOpen&&['Space','KeyR','Escape'].includes(e.code)){e.preventDefault();this.leaveTerrain();return;}
+      if(this.walk&&!this.dialogOpen&&['Space','KeyR','Escape'].includes(e.code)){e.preventDefault();this.leaveTerrain(e.code);return;}
       if(this.ride&&(e.code==='Space'||e.code==='Escape'||e.key==='Escape')){e.preventDefault();if(!e.repeat)this.leaveRide();return;}
       if(!this.canMove||!this.locked)return;
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
@@ -1362,7 +1363,9 @@ export class LabEngine {
       this.updateSelection();
     }
     if(this.state==='playing'||this.state==='escaping')this.updateGravity(dt);
-    if(this.state==='playing'&&!this.dialogOpen)this.levelUpdate?.(dt,this);
+    if(this.state==='playing'&&!this.dialogOpen){
+      this.levelUpdate?.(dt,this);this.terrain?.tutorialTick?.(now);
+    }
     if(this.state==='escaping'){
       const t=clamp((now-this.transitionAt)/1150,0,1),smooth=t*t*(3-2*t);
       // Öffnet vom Spieler weg in den echten Durchgang.
