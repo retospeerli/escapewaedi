@@ -1600,7 +1600,7 @@ function tableKeys(engine,p,controls){
     last=p.localOnly;
     ctx.fillStyle=last?'#80ebce':'#17394c';ctx.fillRect(0,0,1536,144);
     ctx.fillStyle=last?'#082934':'white';ctx.font='bold 86px sans-serif';ctx.textAlign='center';
-    ctx.fillText('G    Nur Wädenswil    ·    '+(last?'AN':'AUS'),768,100);tex.needsUpdate=true;
+    ctx.fillText('Nur Wädenswil    ·    '+(last?'AN':'AUS'),768,100);tex.needsUpdate=true;
   });
   p.syncKeys=()=>keys.forEach(draw=>draw());p.syncKeys();
 }
@@ -1642,15 +1642,7 @@ export class ProjectorEngine {
     if(this.missing?.includes(localMaps[3])&&this.painters.has('areasee'))this.painters.set(3,this.painters.get('areasee'));
     this.localOnly=false;
   }
-  bindArea(dialog){
-    const b=document.createElement('button');
-    b.className='area secondary';b.onclick=()=>this.toggleArea();
-    dialog.querySelector('.choices').before(b);this.areaButton=b;this.updateArea();
-  }
-  updateArea(){
-    this.areaButton.textContent='G · Nur Wädenswil · '+(this.localOnly?'AN':'AUS');
-    this.areaButton.setAttribute('aria-pressed',String(this.localOnly));
-  }
+  updateArea(){this.syncKeys?.();}
   toggleArea(){
     this.localOnly=!this.localOnly;this.updateArea();this.render();
   }
@@ -1778,6 +1770,62 @@ function drawVector(ctx,g,xy){
     for(const polygon of g.coordinates)drawVector(ctx,{type:'Polygon',coordinates:polygon},xy);
   }
 }
+// Farben nach der Verkehrswege-Karte des Schulreliefs.
+function palette(theme,name){
+  const rail=/bahn/i.test(name);
+  const color=theme===1?'#a9e1ff':theme===2?'#23724b':theme!==4?'#173958':
+    rail?'#bd1831':name==='A3'?'#ffad50':name==='Steinacherstrasse'?'#ffdf58':
+    ['Zugerstrasse','Seestrasse'].includes(name)?'#ff9393':'#ffffff';
+  const ink=['#23724b','#bd1831','#173958'].includes(color)?'#fff':'#102839';
+  const line=rail?'#c41831':color==='#ffffff'?'#424a54':color==='#ff9393'?'#ed6666':color;
+  return {color,ink,line,rail};
+}
+function signTables(engine,theme,tasks,pick){
+  const wood=new T.MeshStandardMaterial({color:0x88593a}),trim=new T.MeshStandardMaterial({color:0x243744});
+  const racks=[],cols=Math.ceil(tasks.length/3),width=1.23;
+  const group=new T.Group();
+  group.position.set(-7.56,0,.9);group.rotation.y=Math.PI/2;
+  const length=cols*width;
+  for(let i=0;i<cols;i+=2){
+    const size=Math.min(2,cols-i)*width-.035,center=-length/2+i*width+size/2;
+    group.add(box(size,.1,1.19,wood,center,.81,0));
+    for(const dx of [-1,1])for(const dz of [-1,1])group.add(box(.085,.76,.085,trim,center+dx*(size/2-.1),.38,dz*.46));
+    group.add(box(size,.20,.78,wood,center,.96,-.2),box(size,.2,.38,wood,center,1.16,-.4));
+  }
+  engine.addFurniture(group,new T.Box3().setFromObject(group));
+  function plaque(w,h,x,y,z,draw){
+    const canvas=document.createElement('canvas');canvas.width=900;canvas.height=Math.round(900*h/w);
+    const ctx=canvas.getContext('2d');draw(ctx,900,canvas.height);
+    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+    const plane=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
+    plane.position.set(x,y,z);group.add(plane);return plane;
+  }
+  plaque(Math.min(4.7,length),.39,0,2.45,-.68,(c,w,h)=>{
+    c.fillStyle='#112d3d';c.fillRect(0,0,w,h);c.fillStyle='#b5ffe4';c.font='bold '+h*.55+'px sans-serif';
+    c.textAlign='center';c.fillText('SCHILDER   ·   Anklicken und mitnehmen',w/2,h*.7,w-34);
+  });
+  tasks.forEach((t,i)=>{
+    const row=Math.floor(i/cols),x=(i%cols-(cols-1)/2)*width,z=-.4+row*.4;
+    const y=1.97-row*.415;
+    const post=box(.04,y-(1.26-row*.2),.04,trim,x,(y+1.26-row*.2)/2,z-.028);group.add(post);
+    const face=plaque(1.16,.32,x,y,z,(c,w,h)=>{
+      const {color,ink}=palette(theme,t.name);
+      c.fillStyle='#112738';c.fillRect(0,0,w,h);c.fillStyle=color;c.fillRect(9,9,w-18,h-18);
+      c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle';
+      const lines=t.name==='Eisenbahnstrecke Chur–Zürich'?['Eisenbahnstrecke','Chur–Zürich']:t.name==='Burgruine Alt Wädenswil'?['Burgruine','Alt Wädenswil']:[t.name];
+      c.font='bold '+(lines.length>1?78:96)+'px sans-serif';
+      lines.forEach((line,j)=>c.fillText(line,w/2,h/2+(j-(lines.length-1)/2)*90,w-52));
+    });
+    face.name='Schild '+i;
+    engine.register(face,{solid:false,interactive:true,onClick:()=>pick(i)});
+    racks.push({face,post});
+  });
+  group.updateWorldMatrix(true,true);
+  return (placed,hand,arms)=>racks.forEach(({face,post},i)=>{
+    face.visible=post.visible=!arms&&!placed[i]&&hand!==i;
+  });
+}
+
 async function prepareQuiz(engine,projector,config,signal,hint){
   const {theme,allowed,layers}=config,relief=projector.relief;
   const bbox=projector.layout.bbox_lv95,[w,s,e,n]=bbox;
@@ -1785,6 +1833,10 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   const xy=([E,N])=>[(E-w)*1200/(e-w),(n-N)*1754/(n-s)];
   const json=async name=>(await read('./assets/maps/'+name+'.json',signal)).json();
   const tasks=theme===2?[]:await json('quiz'+theme);
+  if(theme===1||theme===2){
+    const n=theme===1?5:8;
+    for(let i=1;i<=n;i++)tasks.push({name:(theme===1?'Eigenes Gewässer ':'Wald ')+i,blank:true});
+  }
   const region=theme===5?await json('region'):null;
   const crests=[];
   if(region){
@@ -1809,73 +1861,101 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     <p class="clue"></p><progress></progress><div class="steps"></div>
     <p class="notice" aria-live="polite"></p>
     <button class="submit"></button><button class="back secondary">Zum Relief · M</button>
-    <button class="switch secondary">Ansicht wechseln · H</button>
-    <div class="choices"></div></aside>`;
-  document.body.append(dlg);projector.bindArea(dlg);
+</aside>`;
+  document.body.append(dlg);
   if(region)dlg.classList.add('north');
   const ui=q=>dlg.querySelector(q);
-  const count=tasks.length,minimum=count*60;
-  let index=0,placed=Array(count).fill(null),results=null,total=0,mode=0,done=false,arms=false,queue=[],message='';
+  const forest=theme===2;
+  const required=theme===1?13:tasks.length;
+  const count=tasks.length,minimum=required*60;
+  let index=0,hand=-1,placed=Array(count).fill(null),results=null,total=0,done=false,arms=false,queue=[],message='';
   const current=()=>arms?queue[index]:tasks[index];
-  const complete=()=>placed.every(Boolean);
-  const amount=()=>placed.filter(Boolean).length;
+  const amount=()=>placed.slice(0,required).filter(Boolean).length;
+  const complete=()=>amount()===required;
   const locked=id=>!!results||done||!allowed.includes(id)||id===0;
   function select(id){
     if(locked(id))return;
     if(projector.active.has(id))projector.active.delete(id);else projector.active.add(id);
     projector.render();status();
   }
-  const switches=order.map(id=>{
-    const b=document.createElement('button');
-    b.innerHTML='<kbd>'+id+'</kbd><span>'+labels[id]+'</span><strong></strong>';
-    b.onclick=()=>select(id);ui('.choices').append(b);return b;
-  });
+  function take(i){
+    if(arms||results||done)return;
+    hand=hand===i?-1:i;index=i;message='';
+    refresh();
+  }
+  const updateRack=signTables(engine,theme,tasks,take);
+  const badge=document.createElement('div');badge.className='heldSign';document.body.append(badge);
   const steps=tasks.map((_,i)=>{
     const b=document.createElement('button');
-    b.onclick=()=>{index=i;message='';refresh();};ui('.steps').append(b);return b;
+    b.onclick=()=>{
+      if(arms||results){index=i;message='';refresh();}
+      else if(placed[i])take(i);
+    };
+    ui('.steps').append(b);return b;
   });
   const preview=document.createElement('img');preview.className='crestHUD';preview.hidden=true;preview.alt='Gesuchtes Wappen';
   document.body.append(preview);
-  function changeMode(){
-    if(results||done)return;
-    mode=(mode+1)%(region?2:3);
-    projector.active=new Set(mode===0?layers:mode===1&&!region?[0,1]:[0]);
-    projector.render();status();
-  }
   function action(){
-    if(!count)return 'Zur Tür';
     if(results)return total<minimum?'Nochmals versuchen':region&&!arms?'Weiter zu den Wappen':'Zur Tür';
-    return complete()?'Alle prüfen':'Nächstes Schild';
+    if(arms&&!complete())return 'Nächstes Wappen';
+    return forest?'Zur Tür':'Alle prüfen';
   }
   function status(){
     const t=current(),r=results?.[index];
-    const title=!count?'Wälder erkunden':arms&&!results?'Wappen '+(index+1):t.name;
-    const heading=results?total.toFixed(1)+' / '+(100*count)+' Punkte · '+(total>=minimum?'Geschafft':'Ziel '+minimum):count?amount()+' / '+count+' gesetzt':'Waldkarte';
-    let note=message||(!count?'Taste 9 zeigt und verbirgt die Wälder.':r?
-      (arms?(r.points?'Richtig zugeordnet':'Gehört zu '+t.name+' · gewählt '+tasks[placed[index].slot].name):
-      (r.points===100?'Volltreffer':Math.round(r.distance)+' m Abstand'))+' · '+r.points.toFixed(1)+' Punkte':
-      arms?'Klicke das passende Namensschild an.':complete()?'Du kannst die Schilder noch versetzen.':
-      (region?(t.shore?'Gegenüberliegendes Seeufer':'Gemeinsame Landgrenze')+' · ':'')+
-      (placed[index]?'Klicke zum Versetzen oder gehe weiter.':'Klicke auf die Karte oder das Relief.'));
+    const title=results?t.name:arms?'Wappen '+(index+1):hand>=0?t.name:config.title;
+    const heading=results?total.toFixed(1)+' / '+(100*required)+' Punkte · '+(total>=minimum?'Geschafft':'Ziel '+minimum):
+      amount()+' / '+required+' gesetzt'+(theme===1?' · '+placed.slice(required).filter(Boolean).length+' / 5 eigene':'');
+    let note=message||(results?
+      (!r?'Eigenes Schild · ohne Wertung':(arms?(r.points?'Richtig zugeordnet':'Gehört zu '+t.name+' · gewählt '+tasks[placed[index].slot].name):
+      (r.points===100?'Volltreffer':Math.round(r.distance)+' m Abstand'))+' · '+r.points.toFixed(1)+' Punkte'):
+      arms?'Klicke das passende Namensschild an.':
+      hand>=0?(region?(t.shore?'Gegenüberliegendes Seeufer':'Gemeinsame Landgrenze')+' · ':'')+
+      (t.blank?'Aufs Relief klicken und Namen eingeben.':'Klicke zum Setzen auf das Relief.'):
+      complete()?(forest?'Alle acht Wälder sind beschriftet.':'Alle Pflichtschilder stehen. Du kannst noch korrigieren.'):
+      'Nimm ein Schild von den Tischen an der linken Wand.');
     ui('b').textContent=heading;ui('h2').textContent=title;ui('.notice').textContent=note;
-    ui('.clue').textContent=results?'Zahl wählen, um die Antwort anzusehen.':count?'Mit den Zahlen kannst du jedes Schild nochmals auswählen.':'Die Waldaufgaben folgen später.';
-    ui('progress').hidden=!count;ui('progress').max=count||1;ui('progress').value=amount();
-    ui('.submit').textContent=action()+' · Enter';ui('.submit').disabled=!!count&&!results&&!placed[index];
-    ui('.switch').hidden=!!results;ui('.switch').textContent=(mode===0?'Lernkarte':mode===1&&!region?'Luftbild':'Schummerung')+' · H wechseln';
+    ui('.clue').textContent=results?'Zahl wählen, um die Antwort anzusehen.':arms?'Ordne jedes Wappen einem Namen zu.':'Gesetzte Schilder kannst du über ihre Nummer versetzen. Kartenebenen am Tisch wechseln.';
+    ui('progress').max=required;ui('progress').value=amount();
+    ui('.submit').textContent=action()+' · Enter';ui('.submit').disabled=!results&&!complete()&&!(arms&&placed[index]);
     ui('.crest').hidden=!arms;preview.hidden=!arms||dlg.open||done;
     if(arms&&preview.dataset.name!==t.name){
       preview.dataset.name=t.name;preview.src=ui('.crest').src=crests.find(c=>c.alt===t.name).src;
     }
     steps.forEach((b,i)=>{
       b.textContent=i+1;b.title=arms&&!results?'Wappen '+(i+1):(arms?queue[i]:tasks[i]).name;
-      b.className=(i===index?'chosen ':'')+(results?(results[i].points===100?'hit':'miss'):placed[i]?'set':'');
+      b.disabled=!arms&&!results&&!placed[i];
+      b.className=((hand===i||(results||arms)&&index===i)?'chosen ':'')+(results?.[i]?(results[i].points===100?'hit':'miss'):placed[i]?'set':'');
     });
-    switches.forEach((b,i)=>{
-      const id=order[i];b.disabled=locked(id);b.setAttribute('aria-pressed',String(projector.active.has(id)));
-      b.lastChild.textContent=id===0?'●':locked(id)?'×':projector.active.has(id)?'✓':'';
-    });
-    if(!done)hint(heading+' · '+title+'\n'+note+'\nM Karte · '+(engine.walk?'R zurück · ':'')+'Enter · '+action());
+    badge.hidden=hand<0||dlg.open||done||engine.dialogOpen||!!results;
+    if(hand>=0){
+      const style=palette(theme,t.name);badge.style.color=style.ink;badge.style.background=style.color;badge.textContent=t.name;
+    }
+    if(!done)hint(heading+' · '+title+'\n'+note+'\n'+(engine.walk?'Leertaste abspringen':'M Karte · Rechtsklick aufs Relief zum Gehen')+((complete()||results||arms)?' · Enter '+action():''));
   }
+  const editor=document.createElement('dialog');editor.className='nameEditor';
+  editor.innerHTML='<form><label></label><input maxlength="42" required autocomplete="off"><p></p><div><button type="button" class="secondary">Abbrechen</button><button type="submit">Schild setzen</button></div></form>';
+  document.body.append(editor);
+  const input=editor.querySelector('input');
+  let pending=null;
+  function edit(value){
+    pending=value;engine.dialogOpen=true;engine.releaseMouse();badge.hidden=true;
+    editor.querySelector('label').textContent=forest?'Wie heisst dieser Wald?':'Wie heisst dieses Gewässer?';
+    editor.querySelector('p').textContent='Dein eigener Name wird nicht benotet.';
+    input.value=placed[index]?tasks[index].name:'';
+    editor.showModal();input.focus();input.select();
+  }
+  function endEdit(){
+    editor.close();engine.dialogOpen=false;pending=null;refresh();engine.syncHUD();
+    if(!dlg.open)engine.captureMouse();
+  }
+  editor.oncancel=e=>{e.preventDefault();endEdit();};
+  editor.querySelector('button').onclick=endEdit;
+  editor.onkeydown=e=>e.stopPropagation();
+  editor.querySelector('form').onsubmit=e=>{
+    e.preventDefault();const name=input.value.trim().replace(/\s+/g,' ');
+    if(!name){input.focus();return;}
+    tasks[index].name=name;placed[index]=pending;hand=-1;message='';endEdit();
+  };
   function world(p){
     const {x,z}=geo.toLocal(p);
     const origin=relief.root.localToWorld(new T.Vector3(x,relief.size.height+.2,z));
@@ -1887,30 +1967,31 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       const k=arms?placed.findIndex(v=>v?.slot===i):i;
       const p=arms?slots[i]:placed[k]?.p;
       if(!p)return null;
-      const selected=index===k,hit=results?.[k];
-      return {p,point:arms?t.world:placed[k].point,name:t.name,selected,pick:arms?()=>assign(i):null,
-        color:hit?(hit.points===100?'#00624c':'#a23222'):selected?'#9b2546':'#173958',
+      const selected=(arms||results?index:hand)===k,hit=results?.[k],style=palette(theme,t.name);
+      return {p,point:arms?t.world:placed[k].point,name:t.name,selected,pick:arms?()=>assign(i):()=>take(i),ink:hit?"white":style.ink,
+        color:hit?(hit.points===100?'#00624c':'#a23222'):style.color,
         crest:arms&&k>=0?crests.find(c=>c.alt===queue[k].name):null};
     });
   }
   let signs=[],boxes=[];
   function refresh(){
-    signs=boards();engine.showBoards(signs);projector.render();status();
+    updateRack(placed,hand,arms);signs=boards();engine.showBoards(signs);projector.render();status();
   }
   projector.references=c=>{
     if(theme===4&&projector.active.has(4)){
       for(const t of tasks){
-        const rail=/bahn/i.test(t.name);
+        const {rail,line}=palette(theme,t.name);
         c.save();c.beginPath();drawVector(c,t.geometry,xy);
-        c.strokeStyle=rail?'#212533':t.name==='A3'?'#ab3528':'#96511d';c.lineWidth=rail?7:5;c.stroke();
-        if(rail){c.setLineDash([10,7]);c.strokeStyle='white';c.lineWidth=3;c.stroke();}
+        c.strokeStyle=rail?'#69212b':'#303640';c.lineWidth=rail?9:7.5;c.stroke();
+        c.strokeStyle=line;c.lineWidth=rail?6.5:5.5;c.stroke();
+        if(rail){c.setLineDash([9,7]);c.strokeStyle='white';c.lineWidth=2.5;c.stroke();}
         c.restore();
       }
     }
   };
   projector.overlay=c=>{
     boxes=[];c.save();c.lineJoin=c.lineCap='round';
-    if(results&&!arms){
+    if(results&&!arms&&results[index]){
       const r=results[index],t=current();
       if(theme!==3){
         c.beginPath();drawVector(c,t.geometry,xy);c.strokeStyle='white';c.lineWidth=13;c.stroke();
@@ -1937,9 +2018,9 @@ async function prepareQuiz(engine,projector,config,signal,hint){
         top=Math.max(2,Math.min(1702,top));
         boxes.push({left,top,w,h,i});
         c.strokeStyle=sign.color;c.lineWidth=4;c.beginPath();c.moveTo(x,y);c.lineTo(left+w/2,top+h/2);c.stroke();
-        c.fillStyle=sign.color;c.fillRect(left,top,w,h);c.lineWidth=sign.selected?6:2;c.strokeStyle=sign.selected?'#ffce55':'white';c.strokeRect(left,top,w,h);
+        c.fillStyle=sign.color;c.fillRect(left,top,w,h);c.lineWidth=sign.selected?6:2;c.strokeStyle=sign.selected?'#ffce55':'#233748';c.strokeRect(left,top,w,h);
         if(sign.crest){c.fillStyle='white';c.fillRect(left+3,top+2,41,46);c.drawImage(sign.crest,left+5,top+3,37,44);}
-        c.textAlign='center';c.fillStyle='white';c.fillText(text,left+w/2+(sign.crest?21:0),top+35,w-(sign.crest?54:16));
+        c.textAlign='center';c.fillStyle=sign.ink;c.fillText(text,left+w/2+(sign.crest?21:0),top+35,w-(sign.crest?54:16));
       }
       c.beginPath();c.arc(x,y,sign.selected?11:8,0,Math.PI*2);c.fillStyle=sign.color;c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke();
     }
@@ -1959,7 +2040,10 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       if(Math.min(...dist)>660){message='Ziele auf ein vorgestecktes Schild.';status();return;}
       return assign(dist.indexOf(Math.min(...dist)));
     }
-    placed[index]={p,point};message='';refresh();
+    if(hand<0){message='Nimm zuerst ein Schild vom Wandtisch links.';status();return;}
+    index=hand;
+    if(tasks[index].blank)return edit({p,point});
+    placed[index]={p,point};hand=-1;message='';refresh();
   },()=>{projector.render();status();});
   engine.terrain.map=map;
   if(region)tasks.forEach(t=>t.world=world(t.anchor));
@@ -1976,12 +2060,13 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     const box=boxes.find(b=>x>=b.left&&x<=b.left+b.w&&y>=b.top&&y<=b.top+b.h);
     if(results||done||!count)return;
     if(arms&&box)return assign(box.i);
+    if(!arms&&box&&hand<0)return take(box.i);
     const point=world([w+x/1200*(e-w),n-y/1754*(n-s)]);
     if(point)engine.placePin({point});
   };
   function advance(){
     if(done)return;
-    if(!count||results&&total>=minimum&&(!region||arms)){
+    if(forest&&complete()||results&&total>=minimum&&(!region||arms)){
       done=true;preview.hidden=true;closeAtlas(false);engine.leaveTerrain();engine.completeLevel();return;
     }
     if(results){
@@ -1990,24 +2075,24 @@ async function prepareQuiz(engine,projector,config,signal,hint){
         for(let i=count-1;i;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]];}
         projector.localOnly=false;projector.updateArea();
       }
-      index=0;placed.fill(null);results=null;message='';refresh();return;
+      index=0;hand=-1;placed.fill(null,0,required);results=null;message='';refresh();return;
     }
-    if(!placed[index])return;
     if(!complete()){
+      if(!arms||!placed[index])return;
       index=placed.findIndex((v,i)=>!v&&i>index);
       if(index<0)index=placed.findIndex(v=>!v);
       message='';refresh();return;
     }
-    results=placed.map((v,i)=>arms?{points:tasks[v.slot]===queue[i]?100:0}:score(v.p,tasks[i].geometry,config.tolerance,tasks[i].radius||0));
+    hand=-1;results=placed.slice(0,required).map((v,i)=>arms?{points:tasks[v.slot]===queue[i]?100:0}:score(v.p,tasks[i].geometry,config.tolerance,tasks[i].radius||0));
     total=results.reduce((sum,r)=>sum+r.points,0);index=0;
     engine.leaveTerrain();refresh();if(!dlg.open)openAtlas();
   }
   dlg.oncancel=ev=>{ev.preventDefault();closeAtlas();};
-  ui('.back').onclick=()=>closeAtlas();ui('.switch').onclick=changeMode;ui('.submit').onclick=advance;
+  ui('.back').onclick=()=>closeAtlas();ui('.submit').onclick=advance;
   const controls={select,locked,mapOpen:()=>dlg.open,
-    dispose(){map.onclick=null;dlg.close();dlg.remove();preview.remove();},
+    dispose(){map.onclick=null;dlg.close();dlg.remove();preview.remove();badge.remove();editor.close();editor.remove();},
     click(){
-      if(!count)return openAtlas();
+  
       if(results||done)return;
       if(arms){
         engine.setRay();
@@ -2018,16 +2103,12 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       engine.placePin();
     },
     key(key){
-      if(key==='KeyT'&&!dlg.open&&!results&&count)engine.enterTerrain();
-      if(/^(Digit|Numpad)[0-9]$/.test(key))select(Number(key.at(-1)));
       if(key==='KeyM')dlg.open?closeAtlas():openAtlas();
-      if(key==='KeyH')changeMode();
-      if(key==='KeyG')projector.toggleArea();
       if(['Enter','NumpadEnter'].includes(key))advance();
     }
   };
   dlg.onkeydown=ev=>{
-    if(/^(Digit|Numpad)[0-9]$/.test(ev.code)||['Enter','NumpadEnter','KeyM','KeyH','KeyG'].includes(ev.code)){
+    if(['Enter','NumpadEnter','KeyM'].includes(ev.code)){
       ev.stopPropagation();ev.preventDefault();if(!ev.repeat)controls.key(ev.code);
     }
   };
@@ -2044,8 +2125,9 @@ export function buildMapRoom(engine,config){
   const hint=s=>engine.setTask(isQuiz?'lab':1,s);
   hint('Kartentisch wird vorbereitet …');
   const keys=e=>{
+    if(engine.dialogOpen)return;
     if(!isQuiz){tour?.key(e);return;}
-    if(quiz?.mapOpen()&&['KeyG','KeyM','KeyH','Enter','NumpadEnter'].includes(e.code)){
+    if(quiz?.mapOpen()&&['KeyM','Enter','NumpadEnter'].includes(e.code)){
       e.preventDefault();if(!e.repeat)quiz.key(e.code);return;
     }
     if(isQuiz&&quiz&&engine.locked&&!engine.dialogOpen&&!e.repeat){quiz.key(e.code);return;}
@@ -2081,7 +2163,7 @@ export function buildMapRoom(engine,config){
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();
       relief.meshes[0].add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x967654,side:T.DoubleSide})));
     }
-    engine.register(relief.root,{solid:false,interactive:true,onClick(){
+    engine.register(relief.root,{solid:false,interactive:true,onRightClick(){if(engine.terrain)engine.enterTerrain();},onClick(){
       if(isQuiz)quiz?.click();else tour?.click();
     }});
     projector=new ProjectorEngine(relief,{layout:info,layers,signal,code:isQuiz?null:code});

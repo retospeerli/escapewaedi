@@ -1,6 +1,6 @@
 import { buildMapRoom } from './projector-engine.js?v=113';
 
-export const INSTRUCTIONS='Klicke auf die zehn Tasten am Tisch. Die Schummerung bleibt an. Taste 3 schaltet die Gewässer ein und aus. Drücke die Tasten 1 bis 9 und 0 in beliebiger Reihenfolge oder öffne mit M die Kartenliste. Jede Ebene zählt einmal. Beantworte am Schluss die Frage zum grössten See.';
+export const INSTRUCTIONS='Klicke die zehn Schalter am vorderen Tischrand an. M zeigt die Karte und deinen Fortschritt. Die Schummerung bleibt aktiv. Beantworte am Schluss die Frage zum grössten See.';
 export const PLACEHOLDER=false;
 const layers=[
   [1,'Luftbild','Suche die Halbinsel Au am Zürichsee.'],
@@ -18,22 +18,22 @@ const layers=[
 function tutorial(engine,projector,openDoor){
   const seen=new Set(),map=projector.canvas;
   engine.terrain.map=map;
-  let combine=true,selected=null;
+  let selected=null;
   const dialog=document.createElement('dialog');
   dialog.className='atlas tour';
   dialog.setAttribute('aria-label','Kartenebenen ausprobieren');
   dialog.innerHTML=`<div class="sheet"></div><aside>
     <b aria-live="polite"></b><progress max="10" value="0"></progress>
     <p class="clue"></p><div class="choices"></div>
-    <button class="mix secondary">Ebenen kombinieren</button>
+
     <button class="finish" disabled>Türfrage</button>
     <button class="back secondary">Zum Relief · M</button></aside>`;
-  document.body.append(dialog);projector.bindArea(dialog);
+  document.body.append(dialog);
   const ui=q=>dialog.querySelector(q);
   const buttons=layers.map(([id,name])=>{
     const b=document.createElement('button');b.type='button';
     b.innerHTML='<kbd>'+id+'</kbd><span>'+name+'</span><strong></strong>';
-    b.onclick=()=>select(id);ui('.choices').append(b);return b;
+    b.disabled=true;ui('.choices').append(b);return b;
   });
   const ready=()=>seen.size===layers.length;
   function refresh(){
@@ -41,23 +41,21 @@ function tutorial(engine,projector,openDoor){
     const count=seen.size+' / '+layers.length;
     const item=layers.find(([id])=>id===selected);
     const active=[...projector.active].map(id=>layers.find(l=>l[0]===id)[1]).join(' + ');
-    const clue=ready()?'Alle Ebenen entdeckt. Öffne die Türfrage.':item?item[2]:'Wähle eine Kartenebene. Ein Häkchen zeigt, was du schon ausprobiert hast.';
+    const clue=ready()?'Alle Ebenen entdeckt. Öffne die Türfrage.':item?item[2]:'Klicke auf die Schalter am Tischrand. Ein Häkchen zeigt, was du schon ausprobiert hast.';
     ui('b').textContent='KARTENEBENEN · '+count;
     ui('progress').value=seen.size;ui('.clue').textContent=clue;
-    ui('.mix').textContent=combine?'Zur Einzelansicht':'Ebenen kombinieren';
-    ui('.mix').setAttribute('aria-pressed',String(combine));
     ui('.finish').disabled=!ready();
     buttons.forEach((b,i)=>{
       const id=layers[i][0];
       b.setAttribute('aria-pressed',String(projector.active.has(id)));
       b.querySelector('strong').textContent=seen.has(id)?'✓':'';
     });
-    engine.setTask(count,(active||'Karten entdecken')+'\n'+(ready()?'Klicke auf das Relief oder drücke Enter für die Türfrage.':clue+'\nNoch offen · '+layers.filter(([id])=>!seen.has(id)).map(([id])=>id).join('  ')+'   ·   M Kartenliste'));
+    engine.setTask(count,(active||'Karten entdecken')+'\n'+(ready()?'Klicke auf das Relief oder drücke Enter für die Türfrage.':clue+'\nNoch offen · '+layers.filter(([id])=>!seen.has(id)).map(([id])=>id).join('  ')+'   ·   M Übersicht'));
   }
   function select(id){
-    if(!combine)projector.active.clear();
+
     if(id===0)projector.active.add(id);
-    else if(combine&&projector.active.has(id))projector.active.delete(id);
+    else if(projector.active.has(id))projector.active.delete(id);
     else{
       if(id===1||id===2)projector.active.delete(3-id);
       projector.active.add(id);
@@ -78,13 +76,6 @@ function tutorial(engine,projector,openDoor){
     if(!ready()){if(!dialog.open)open();return;}
     close(false);openDoor();
   }
-  ui('.mix').onclick=()=>{
-    combine=!combine;
-    if(!combine&&projector.active.size>1){
-      selected=[...projector.active].pop();projector.active=new Set([selected]);projector.render();
-    }
-    refresh();
-  };
   ui('.back').onclick=()=>close();ui('.finish').onclick=finish;
   dialog.oncancel=e=>{e.preventDefault();close();};
   refresh();
@@ -92,9 +83,6 @@ function tutorial(engine,projector,openDoor){
     select,seen,locked:()=>false,click:finish,
     key(e){
       if(engine.state!=='playing'||engine.dialogOpen||(!dialog.open&&!engine.locked)||e.repeat)return;
-      const match=/^(?:Digit|Numpad)([0-9])$/.exec(e.code);
-      if(match){e.preventDefault();select(Number(match[1]));}
-      if(e.code==='KeyG'){e.preventDefault();projector.toggleArea();return;}
       if(e.code==='KeyM'){e.preventDefault();dialog.open?close():open();}
       if(['Enter','NumpadEnter'].includes(e.code)&&!dialog.open){e.preventDefault();finish();}
     },

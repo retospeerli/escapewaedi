@@ -1,5 +1,5 @@
 import {buildMapRoom} from './projector-engine.js?v=113';
-export const INSTRUCTIONS='Setze alle 11 Schilder auf die gesuchten Strassen und Bahnlinien. Mit M öffnest du die Karte. Enter wechselt zum nächsten Schild. Erst am Schluss wird alles geprüft. Du brauchst 60 %.';
+export const INSTRUCTIONS='Setze alle 11 Schilder auf die gesuchten Strassen und Bahnlinien. Hole die Schilder einzeln am linken Wandtisch. M öffnet die Karte. Erst am Schluss wird alles geprüft. Du brauchst 60 %.';
 export const PLACEHOLDER=false;
 export function buildLevel(engine){
   buildMapRoom(engine,{

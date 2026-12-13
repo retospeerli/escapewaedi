@@ -895,14 +895,14 @@ export class LabEngine {
       }
       const b=pool[i],{group,post,plate,canvas,texture}=b;
       group.position.copy(item.point);group.visible=true;
-      const key=[item.name,item.color,item.crest?.src?.length,item.crest?.alt].join('/');
+      const key=[item.name,item.color,item.ink,item.crest?.src?.length,item.crest?.alt].join('/');
       if(b.key!==key){
         b.key=key;
         const c=canvas.getContext('2d');
-        c.fillStyle='white';c.fillRect(0,0,768,208);
+        c.fillStyle='#263846';c.fillRect(0,0,768,208);
         c.fillStyle=item.color;c.fillRect(9,9,750,190);
         if(item.crest){c.fillStyle='#fff';c.fillRect(16,16,155,176);c.drawImage(item.crest,22,19,144,170);}
-        c.font='bold 109px sans-serif';c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
+        c.font='bold 109px sans-serif';c.fillStyle=item.ink||'#fff';c.textAlign='center';c.textBaseline='middle';
         c.fillText(item.name,item.crest?460:384,111,item.crest?540:718);
         texture.needsUpdate=true;
       }
@@ -910,7 +910,7 @@ export class LabEngine {
       b.base=.115+(i%3)*.05;b.height=b.base;
       if(item.pick){
         plate.raycast=THREE.Mesh.prototype.raycast;
-        this.register(plate,{interactive:true,solid:false,onClick:item.pick});
+        this.register(plate,{interactive:true,solid:false,onClick:item.pick,onRightClick:()=>this.enterTerrain()});
       }
       b.order=item.selected?999:i;
     }
@@ -982,6 +982,10 @@ export class LabEngine {
       if(this.state!=='playing'||this.ride)return;
       if(e.button===0&&!this.held&&this.rideTargets.size){const hit=this.aimTarget();if(hit?.ride){this.enterRide(hit);this.updateCrosshair();return;}}
       if(this.terrain?.map?.isConnected){this.terrain.map.remove();this.terrain.onMode(!!this.walk);return;}
+      if(e.button===2&&this.terrain&&!this.walk){
+        const hit=this.aimGround();
+        if(hit&&hit.distance<=this.interactionReach){this.enterTerrain();return;}
+      }
       if(this.walk){if(e.button===0)this.placePin();return;}
       const obj=this.held||this.pick(),o=this.objects.get(obj);
       if(!this.held&&(e.button===0||e.button===2)){
@@ -999,7 +1003,7 @@ export class LabEngine {
         else if(o?.draggable&&!this.isRotating(obj)){this.select(obj);this.grab(obj);}
         else if(o?.interactive){this.select(obj);this.audio.play('click');o.onClick?.(obj,this);}
         else this.select(obj);
-      } else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);this.audio.play('click');(o.onRightClick||o.onClick)?.(obj,this);}
+      } else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);this.audio.play('click');o.onRightClick?.(obj,this);}
       this.updateCrosshair();
     });
     document.addEventListener('mousemove',e=>{
@@ -1024,7 +1028,7 @@ export class LabEngine {
       e.preventDefault();this.carryDistance=clamp(this.carryDistance+Math.sign(e.deltaY)*.15,.65,this.interactionReach-.15);
     },{passive:false});
     window.addEventListener('keydown',e=>{
-      if(this.walk&&['KeyR','Escape'].includes(e.code)){this.leaveTerrain();return;}
+      if(this.walk&&!this.dialogOpen&&['Space','KeyR','Escape'].includes(e.code)){e.preventDefault();this.leaveTerrain();return;}
       if(this.ride&&(e.code==='Space'||e.code==='Escape'||e.key==='Escape')){e.preventDefault();if(!e.repeat)this.leaveRide();return;}
       if(!this.canMove||!this.locked)return;
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){

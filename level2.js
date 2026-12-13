@@ -1,6 +1,6 @@
 import {buildMapRoom} from './projector-engine.js?v=113';
-export const INSTRUCTIONS='Erkunde die Wälder mit Taste 9. Die Aufgaben folgen später. Enter öffnet die Tür.';
-export const PLACEHOLDER=true;
+export const INSTRUCTIONS='Nimm die acht grünen Schilder einzeln vom linken Wandtisch. Klicke auf einen Wald und gib seinen Namen ein. Sind alle acht beschriftet, öffnet Enter die Tür.';
+export const PLACEHOLDER=false;
 export function buildLevel(engine){
   buildMapRoom(engine,{
     title:'Wälder',task:INSTRUCTIONS,isQuiz:true,theme:2,

@@ -11,17 +11,19 @@ Tutorial und Räume 1 bis 4 zeigen dasselbe Gebiet mit unterschiedlichen Ebenen.
 
 ## Spiel
 Das gesamte Archiv entpacken und den Inhalt mit den Ordnern assets und vendor hochladen.
-Persönlicher Spielername mit mindestens sechs Buchstaben. Im Tutorial mit M oder per Klick auf das Relief die Kartenübersicht öffnen. Alle zehn Ebenen in beliebiger Reihenfolge ausprobieren. Häkchen zeigen den Fortschritt. Mit «Ebenen kombinieren» mehrere Karten gleichzeitig betrachten. Nach 10/10 die Türfrage öffnen und ZÜRICHSEE oder ZUERICHSEE eingeben. Nach dem Durchgang durch die Tür jeweils Level, Namen und Code notieren.
+Wähle einen Spielernamen mit mindestens sechs Buchstaben. Nach jedem Raum den Namen, die Levelnummer und den Code notieren.
 
-- Ein Klick auf das Relief setzt oder versetzt das aktuelle Namensschild. Mit T betrittst du das Gelände am anvisierten Punkt. WASD oder Pfeile bewegen dich. Augenhöhe 17 mm, Radius 2,2 mm und Geschwindigkeit 4 cm/s im virtuellen Raum.
-- Im Gelände aufs Relief klicken, um ein Schild zu setzen oder zu verschieben. R kehrt zum vorherigen Standort zurück. Esc gibt zusätzlich die Maus frei.
-- M öffnet die grosse Karte. In den Quizräumen setzt oder verschiebst du das Schild auch direkt mit einem Klick auf diese Karte. H wechselt zwischen Lernkarte, Luftbild und Profi-Ansicht. G schaltet «Nur Wädenswil» am Tisch oder in der Karte ein und aus. Die Ansicht startet in jedem Raum mit der ganzen Karte. Die violette Linie zeigt die Gemeindegrenze. In der Gemeindeansicht bleibt der Zürichsee ausserhalb der Gemeinde blau. Die Aufgaben und die Wertung bleiben gleich. Für Ziele ausserhalb der Gemeinde mit G wieder die ganze Karte einblenden. Auch Ziele ausserhalb der Gemeinde bleiben gültig.
-- Enter geht zum nächsten Schild. Die Zahlen auf der Karte öffnen frühere Antworten zum Korrigieren. Sobald alle Schilder stehen, löst Enter die gemeinsame Prüfung aus. Vorher gibt es keine Punkte oder Lösungshinweise. Danach zeigt die Zahlenauswahl die einzelnen Ergebnisse.
+- Kartenebenen und «Nur Wädenswil» lassen sich ausschliesslich mit Linksklick auf die Schalter am vorderen Rand des Relieftisches bedienen. Die Schummerung bleibt aktiv. Im Tutorial alle zehn Schalter ausprobieren und die Türfrage mit ZÜRICHSEE oder ZUERICHSEE beantworten.
+- An der linken Wand stehen die Schilder. Gehe mit WASD oder den Pfeiltasten hin und klicke das gewünschte Schild an. Der Name erscheint unten auf dem Bildschirm. Mit einem zweiten Schild wechselst du die Auswahl.
+- Setze das Schild per Linksklick auf das Relief. Rechtsklick aufs Relief bringt dich an den anvisierten Punkt. Leertaste bringt dich an deinen bisherigen Platz im Raum zurück.
+- M öffnet die grosse Karte. Dort kannst du das mitgenommene Schild ebenfalls setzen. Zum Korrigieren auf ein gesetztes Schild oder seine Nummer klicken und es nochmals setzen. Die Ebenen lassen sich nur am Tisch ändern.
+- Bei einem freien Schild erscheint die Namensfrage nach dem Setzen. Mit Enter bestätigen oder mit Esc abbrechen. Die Eingaben gelten für die laufende Runde. Für freie Namen gibt es keine automatische Orts- oder Rechtschreibprüfung.
+- Erst wenn alle Pflichtschilder stehen, wertet Enter den gesamten Durchgang aus. Die Zahlen in der Karte zeigen die einzelnen Antworten. In der Wappenrunde geht Enter zum nächsten Wappen.
 - Weniger als 20 m Abstand zählen voll. Ab 20 m sinkt der Wert bis auf null bei 500 m. Zum Bestehen sind 60 Prozent pro Durchgang nötig. Toleranzen für Ortsflächen und Flurnamen werden vor der Distanzwertung abgezogen und nicht eingezeichnet.
-- 1 Gewässer · 13 Schilder. Das ganze Gewässer zählt. Für die beiden gleichnamigen Sagenbäche werden beide Verläufe akzeptiert.
-- 2 Wälder · freie Erkundung, bis die Fragen vorliegen. Enter entriegelt die Tür.
+- 1 Gewässer · 13 Pflichtschilder und fünf freiwillige, unbenotete Zusatzschilder. Das ganze Gewässer zählt. Für die beiden gleichnamigen Sagenbäche werden beide Verläufe akzeptiert.
+- 2 Wälder · Acht freie Schilder platzieren und beschriften. Danach öffnet Enter die Tür.
 - 3 Ortschaften und Flurnamen · 15 Schilder. Siedlungen haben einen Randzuschlag von 120 m. Die übrigen Radien von 180 bis 850 m sind didaktische Einstellungen in assets/maps/quiz3.json.
-- 4 Verkehrswege · 11 Schilder. Die Bahnstrecken sind anhand des Gleisverlaufs aus dem Netz ausgewählt. Auch Strassenabschnitte unter 6 m können für die namentlich gefragten Strassen zählen.
+- 4 Verkehrswege · 11 Schilder. Bahnlinien sind rot mit weissen Strichen. Die A3 ist orange, die Steinacherstrasse gelb, die Seestrasse und die Zugerstrasse sind hellrot. Weisse Schilder gehören zu dunkelgrauen Linien. Die Bahnstrecken sind anhand des Gleisverlaufs aus dem Netz ausgewählt. Auch Strassenabschnitte unter 6 m können für die namentlich gefragten Strassen zählen.
 - 5 Gemeinden · zuerst zehn Namen, nach Bestehen zehn Wappen in zufälliger Reihenfolge. Wähle das richtige vorgesteckte Schild aus. Ein bereits belegtes Schild tauscht seine Zuordnung mit der aktuellen Antwort. Der zweite Check folgt nach der letzten Zuordnung. Die sechs Landnachbarn sind Horgen, Richterswil, Menzingen, Oberägeri, Feusisberg und Wollerau. Meilen, Uetikon am See, Männedorf und Stäfa werden als gegenüberliegendes Ufer geführt. Die Gemeindegrenzen enden am Zürichsee.
 - Die bisherigen Zugangscodes folgen den Themen. Die beiden neuen Räume haben eigene Codes.
 
