@@ -1,0 +1,10 @@
+0.png Horgen https://upload.wikimedia.org/wikipedia/commons/1/1a/CHE_Horgen_COA.svg
+1.png Richterswil https://upload.wikimedia.org/wikipedia/commons/b/b0/CHE_Richterswil_COA.svg
+2.png Feusisberg https://upload.wikimedia.org/wikipedia/commons/d/d2/Feusisberg-blazon.svg
+3.png Wollerau https://upload.wikimedia.org/wikipedia/commons/9/90/CHE_Wollerau_COA.svg
+4.png Oberägeri https://upload.wikimedia.org/wikipedia/commons/b/bb/Ober%C3%A4geri_Wappen.svg
+5.png Menzingen https://upload.wikimedia.org/wikipedia/commons/a/a6/CHE_Menzingen_COA.svg
+6.png Meilen https://upload.wikimedia.org/wikipedia/commons/b/bc/CHE_Meilen_COA.svg
+7.png Uetikon am See https://upload.wikimedia.org/wikipedia/commons/4/42/CHE_Uetikon_COA.svg
+8.png Männedorf https://upload.wikimedia.org/wikipedia/commons/9/9a/CHE_M%C3%A4nnedorf_COA.svg
+9.png Stäfa https://upload.wikimedia.org/wikipedia/commons/5/5e/CHE_St%C3%A4fa_COA.svg
