@@ -1366,6 +1366,7 @@ export class LabEngine {
     this.setTask(null,'');this.onExit();
   }
   frame(now) {
+    if(this.flightFrame){this.flightFrame(now);return;}
     const elapsed=Math.max(0,(now-this.lastFrame)/1000);
     const dt=clamp(elapsed,0,.05);this.lastFrame=now;
     if(this.canMove&&(this.locked||this.keyboardExit)&&!this.terrain?.map?.isConnected){if(this.walk)this.followGround(dt);else if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}

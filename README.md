@@ -88,3 +88,13 @@ Die 15 Wahltafeln und 35 Zusatzgebiete verwenden angenäherte Waldflächen. Grun
 Für Joker sind alle Pflichtbegriffe des Raums reserviert. Bei mehrmals eingegebenen Zusatznamen wird nur der zuerst beschriftete Joker normal bewertet. Versetzen ohne Namensänderung behält die Reihenfolge bei. Doppelte und falsch geschriebene Namen ergeben beim gemeinsamen Check null Punkte und zählen zur maximalen Punktzahl.
 
 Die Tafel und ihre Kartenauswahl zeigen nach der Abgabe bis 50 m sattes Grün. Die Farbe geht über Hellgrün bei 75 m und Gelb bei 100 m in Orange bei 150 m über. Erst über 150 m erscheint Rot. Ungültige Joker und falsch zugeordnete Wappen bleiben rot.
+
+## Bonusflug nach Level 5
+
+Nach der letzten Tür ist der Escape-Room geschafft. Auf dem Abschlussbildschirm startet freiwillig ein Segelflug vom Höhronen über Wädenswil zum Zürichsee. Die 12 Ringe sind ein Spielparcours über dem vorhandenen nord.json-Höhenraster und dem Luftbild von swisstopo. Die Flughöhe folgt automatisch einer vorgegebenen Kurve. Ein Flug dauert bei normaler Geschwindigkeit rund 55 Sekunden.
+
+- Mit A und D oder den Pfeiltasten links und rechts steuern. W oder Pfeil hoch beschleunigt, S oder Pfeil runter bremst. Auf einem Touchscreen die gewünschte Bildschirmhälfte gedrückt halten.
+- Jeder durchflogene Ring gibt je nach Abstand von der Mitte 50 bis 100 Punkte. Ein verpasster Ring beendet den Flug nicht. Maximal 1200 Punkte.
+- Ab vier Treffern gibt es Bronze, ab sieben Silber und ab zehn Gold. Alle anderen erhalten ein Flugabzeichen.
+- Der Rekord wird pro Spielername auf diesem Browser gespeichert, sofern lokaler Speicher verfügbar ist. Die Schulnote bleibt unverändert.
+- Esc pausiert. Zurück führt jederzeit zum Abschlussbildschirm. Der Flug kann beliebig wiederholt werden.
