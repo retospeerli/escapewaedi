@@ -17,11 +17,11 @@ Wähle einen Spielernamen mit mindestens sechs Buchstaben. Nach jedem Raum den N
 - An der linken Wand stehen die Schilder. Gehe mit WASD oder den Pfeiltasten hin und klicke das gewünschte Schild an. Der Name erscheint unten auf dem Bildschirm. Mit einem zweiten Schild wechselst du die Auswahl.
 - Setze das Schild per Linksklick auf das Relief. Rechtsklick aufs Relief bringt dich an den anvisierten Punkt. Leertaste bringt dich an deinen bisherigen Platz im Raum zurück.
 - M öffnet die grosse Karte. Dort kannst du das mitgenommene Schild ebenfalls setzen. Zum Korrigieren auf ein gesetztes Schild oder seine Nummer klicken und es nochmals setzen. Die Ebenen lassen sich nur am Tisch ändern.
-- Bei einem freien Schild erscheint die Namensfrage nach dem Setzen. Mit Enter bestätigen oder mit Esc abbrechen. Die Eingaben gelten für die laufende Runde. Für freie Namen gibt es keine automatische Orts- oder Rechtschreibprüfung.
+- Am rechten Tisch stehen pro Thema drei Joker. Nach dem Platzieren den Namen genau eingeben und mit Enter bestätigen. Esc bricht die Eingabe ab. Jeder Joker braucht einen anderen Namen. Gross- und Kleinschreibung, Umlaute und Zeichen zählen. Unbekannte Namen ergeben null Punkte. Als Hilfe erscheint der nächstgelegene gespeicherte Name. Die Liste steht in Joker-Namen.txt.
 - Erst wenn alle Pflichtschilder stehen, wertet Enter den gesamten Durchgang aus. Die Zahlen in der Karte zeigen die einzelnen Antworten. In der Wappenrunde geht Enter zum nächsten Wappen.
-- Weniger als 20 m Abstand zählen voll. Ab 20 m sinkt der Wert bis auf null bei 500 m. Zum Bestehen sind 60 Prozent pro Durchgang nötig. Toleranzen für Ortsflächen und Flurnamen werden vor der Distanzwertung abgezogen und nicht eingezeichnet.
-- 1 Gewässer · 13 Pflichtschilder und fünf freiwillige, unbenotete Zusatzschilder. Das ganze Gewässer zählt. Für die beiden gleichnamigen Sagenbäche werden beide Verläufe akzeptiert.
-- 2 Wälder · Acht freie Schilder platzieren und beschriften. Danach öffnet Enter die Tür.
+- Bis einschliesslich 50 m gibt es 100 Punkte. Von 50 bis 150 m sinkt die Punktzahl um einen Punkt pro Meter, ab 150 m gibt es null. Bei Orten zählt die Entfernung zum Rand des unsichtbaren Zielgebiets. Zum Bestehen sind 60 Prozent aller gesetzten Schilder nötig. Ungenutzte Joker zählen nicht. Die Auflösung bleibt auf dem Relief. Über 50 m zeigt eine gestrichelte Linie mit Meterangabe den Weg zur Lösung. Klicke ein Schild an, um seine Lösung hervorzuheben. M zeigt die vergrösserte Karte.
+- 1 Gewässer · 13 Pflichtschilder und drei freiwillige Joker. Das ganze Gewässer zählt. Für die beiden gleichnamigen Sagenbäche werden beide Verläufe akzeptiert.
+- 2 Wälder · Drei verschiedene Waldstücke mit den drei Jokern markieren und beschriften. In den anderen Räumen sind die Joker freiwillig. Die Wappenrunde verwendet nur die zehn vorgegebenen Gemeinden.
 - 3 Ortschaften und Flurnamen · 15 Schilder. Siedlungen haben einen Randzuschlag von 120 m. Die übrigen Radien von 180 bis 850 m sind didaktische Einstellungen in assets/maps/quiz3.json.
 - 4 Verkehrswege · 11 Schilder. Bahnlinien sind rot mit weissen Strichen. Die A3 ist orange, die Steinacherstrasse gelb, die Seestrasse und die Zugerstrasse sind hellrot. Weisse Schilder gehören zu dunkelgrauen Linien. Die Bahnstrecken sind anhand des Gleisverlaufs aus dem Netz ausgewählt. Auch Strassenabschnitte unter 6 m können für die namentlich gefragten Strassen zählen.
 - 5 Gemeinden · zuerst zehn Namen, nach Bestehen zehn Wappen in zufälliger Reihenfolge. Wähle das richtige vorgesteckte Schild aus. Ein bereits belegtes Schild tauscht seine Zuordnung mit der aktuellen Antwort. Der zweite Check folgt nach der letzten Zuordnung. Die sechs Landnachbarn sind Horgen, Richterswil, Menzingen, Oberägeri, Feusisberg und Wollerau. Meilen, Uetikon am See, Männedorf und Stäfa werden als gegenüberliegendes Ufer geführt. Die Gemeindegrenzen enden am Zürichsee.
@@ -78,3 +78,10 @@ In allen sechs Räumen (0–5) links neben der Tür anklicken oder K drücken. D
 
 ## ThingLink-Panorama
 Rechts neben der Tür anklicken oder P drücken. Die Luftbildvorschau wechselt beim Näherkommen zum interaktiven Panorama. Der Rahmen passt sich per CSS an die Fenstergrösse an. Zurück ins Labor schliesst die Grossansicht. Beide Wandbildschirme benötigen Internet für die interaktiven Inhalte.
+
+## Joker-Daten
+Die Dateien assets/maps/joker1.json bis joker5.json ergänzen die jeweiligen Pflichtziele. Die Namen stammen aus swissNAMES3D (© swisstopo), den Gewässerdaten des Kantons Zürich, den Verkehrsachsen des Projekts und swissBOUNDARIES3D. Bei identischen Namen gilt die Geometrie aus dem Pflichtquiz. Nicht alle lokalen Bezeichnungen sind erfasst.
+
+Die 44 Waldstücke sind angenähert. Waldpixel der Ebene 9 wurden dem nächstgelegenen ausgewählten Flurnamen innerhalb von 380 m zugeordnet und zu vereinfachten Flächen zusammengefasst. Diese Flächen sind keine amtlichen Waldgrenzen. Ein Flurname kann dabei auch nur einen Teil eines grösseren Walds bezeichnen.
+
+Für Joker sind alle Pflichtbegriffe des Raums reserviert. Bei mehrmals eingegebenen Zusatznamen wird nur der zuerst beschriftete Joker normal bewertet. Versetzen ohne Namensänderung behält die Reihenfolge bei. Doppelte und falsch geschriebene Namen ergeben beim gemeinsamen Check null Punkte und zählen zur maximalen Punktzahl.

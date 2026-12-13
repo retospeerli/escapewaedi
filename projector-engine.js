@@ -1,4 +1,4 @@
-import { mapping, score } from './geo-quiz.js?v=113';
+import { mapping, score, jokerScore, duplicateJokers } from './geo-quiz.js?v=113';
 import { THREE as T, TABLE, box, packedImage } from './engine.js?v=113';
 import { loadRelief } from './relief-loader.js?v=113';
 
@@ -1758,6 +1758,7 @@ export class ProjectorEngine {
 function drawVector(ctx,g,xy){
   if(g.type==='FeatureCollection'){for(const f of g.features)drawVector(ctx,f.geometry,xy);return;}
   if(g.type==='Feature')return drawVector(ctx,g.geometry,xy);
+  if(g.type==='MultiPoint'){for(const point of g.coordinates)drawVector(ctx,{type:'Point',coordinates:point},xy);return;}
   if(g.type==='Point'){
     const [x,y]=xy(g.coordinates);ctx.moveTo(x+13,y);ctx.arc(x,y,13,0,2*Math.PI);return;
   }
@@ -1780,11 +1781,11 @@ function palette(theme,name){
   const line=rail?'#c41831':color==='#ffffff'?'#424a54':color==='#ff9393'?'#ed6666':color;
   return {color,ink,line,rail};
 }
-function signTables(engine,theme,tasks,pick){
+function signTables(engine,theme,tasks,pick,offset=0,joker=false){
   const wood=new T.MeshStandardMaterial({color:0x88593a}),trim=new T.MeshStandardMaterial({color:0x243744});
-  const racks=[],cols=Math.ceil(tasks.length/3),width=1.23;
+  const racks=[],cols=joker?3:Math.ceil(tasks.length/3),width=1.23;
   const group=new T.Group();
-  group.position.set(-7.56,0,.9);group.rotation.y=Math.PI/2;
+  group.position.set(joker?7.56:-7.56,0,.9);group.rotation.y=(joker?-1:1)*Math.PI/2;
   const length=cols*width;
   for(let i=0;i<cols;i+=2){
     const size=Math.min(2,cols-i)*width-.035,center=-length/2+i*width+size/2;
@@ -1802,7 +1803,7 @@ function signTables(engine,theme,tasks,pick){
   }
   plaque(Math.min(4.7,length),.39,0,2.45,-.68,(c,w,h)=>{
     c.fillStyle='#112d3d';c.fillRect(0,0,w,h);c.fillStyle='#b5ffe4';c.font='bold '+h*.55+'px sans-serif';
-    c.textAlign='center';c.fillText('SCHILDER   ·   Anklicken und mitnehmen',w/2,h*.7,w-34);
+    c.textAlign='center';c.fillText(joker?'JOKER   ·   Frei beschriften':'SCHILDER   ·   Anklicken und mitnehmen',w/2,h*.7,w-34);
   });
   tasks.forEach((t,i)=>{
     const row=Math.floor(i/cols),x=(i%cols-(cols-1)/2)*width,z=-.4+row*.4;
@@ -1816,13 +1817,13 @@ function signTables(engine,theme,tasks,pick){
       c.font='bold '+(lines.length>1?78:96)+'px sans-serif';
       lines.forEach((line,j)=>c.fillText(line,w/2,h/2+(j-(lines.length-1)/2)*90,w-52));
     });
-    face.name='Schild '+i;
-    engine.register(face,{solid:false,interactive:true,onClick:()=>pick(i)});
+    face.name='Schild '+(i+offset);
+    engine.register(face,{solid:false,interactive:true,onClick:()=>pick(i+offset)});
     racks.push({face,post});
   });
   group.updateWorldMatrix(true,true);
   return (placed,hand,arms)=>racks.forEach(({face,post},i)=>{
-    face.visible=post.visible=!arms&&!placed[i]&&hand!==i;
+    face.visible=post.visible=!arms&&!placed[i+offset]&&hand!==i+offset;
   });
 }
 
@@ -1833,10 +1834,8 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   const xy=([E,N])=>[(E-w)*1200/(e-w),(n-N)*1754/(n-s)];
   const json=async name=>(await read('./assets/maps/'+name+'.json',signal)).json();
   const tasks=theme===2?[]:await json('quiz'+theme);
-  if(theme===1||theme===2){
-    const n=theme===1?5:8;
-    for(let i=1;i<=n;i++)tasks.push({name:(theme===1?'Eigenes Gewässer ':'Wald ')+i,blank:true});
-  }
+  const fixed=tasks.slice(),base=fixed.length;
+  const catalog=[...fixed,...await json('joker'+theme)];
   const region=theme===5?await json('region'):null;
   const crests=[];
   if(region){
@@ -1866,8 +1865,10 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   if(region)dlg.classList.add('north');
   const ui=q=>dlg.querySelector(q);
   const forest=theme===2;
-  const required=theme===1?13:tasks.length;
-  const count=tasks.length,minimum=required*60;
+  const blanks=Array.from({length:3},(_,i)=>({name:'Joker '+(i+1),blank:true}));
+  tasks.push(...blanks);
+  const required=base||3;
+  let count=tasks.length,minimum=required*60;
   let index=0,hand=-1,placed=Array(count).fill(null),results=null,total=0,done=false,arms=false,queue=[],message='';
   const current=()=>arms?queue[index]:tasks[index];
   const amount=()=>placed.slice(0,required).filter(Boolean).length;
@@ -1879,16 +1880,19 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     projector.render();status();
   }
   function take(i){
-    if(arms||results||done)return;
+    if(done||arms)return;
+    if(results){if(results[i]){index=i;refresh();}return;}
     hand=hand===i?-1:i;index=i;message='';
     refresh();
   }
-  const updateRack=signTables(engine,theme,tasks,take);
+  const regular=base?signTables(engine,theme,fixed,take):null;
+  const extras=signTables(engine,theme,blanks,take,base,true);
+  function updateRack(...args){regular?.(...args);extras(...args);}
   const badge=document.createElement('div');badge.className='heldSign';document.body.append(badge);
   const steps=tasks.map((_,i)=>{
     const b=document.createElement('button');
     b.onclick=()=>{
-      if(arms||results){index=i;message='';refresh();}
+      if(arms||results){if(results&&!results[i])return;index=i;message='';refresh();}
       else if(placed[i])take(i);
     };
     ui('.steps').append(b);return b;
@@ -1898,21 +1902,21 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   function action(){
     if(results)return total<minimum?'Nochmals versuchen':region&&!arms?'Weiter zu den Wappen':'Zur Tür';
     if(arms&&!complete())return 'Nächstes Wappen';
-    return forest?'Zur Tür':'Alle prüfen';
+    return 'Alle prüfen';
   }
   function status(){
     const t=current(),r=results?.[index];
-    const title=results?t.name:arms?'Wappen '+(index+1):hand>=0?t.name:config.title;
-    const heading=results?total.toFixed(1)+' / '+(100*required)+' Punkte · '+(total>=minimum?'Geschafft':'Ziel '+minimum):
-      amount()+' / '+required+' gesetzt'+(theme===1?' · '+placed.slice(required).filter(Boolean).length+' / 5 eigene':'');
+    const title=results?(arms?'Lösung · '+t.name:t.name):arms?'Wappen '+(index+1):hand>=0?t.name:config.title;
+    const heading=results?total.toFixed(1)+' / '+(100*results.filter(Boolean).length)+' Punkte · '+(total>=minimum?'Geschafft':'Ziel '+minimum):
+      amount()+' / '+required+' gesetzt'+(!forest&&!arms?' · '+placed.slice(required).filter(Boolean).length+' / 3 Joker':'');
     let note=message||(results?
-      (!r?'Eigenes Schild · ohne Wertung':(arms?(r.points?'Richtig zugeordnet':'Gehört zu '+t.name+' · gewählt '+tasks[placed[index].slot].name):
-      (r.points===100?'Volltreffer':Math.round(r.distance)+' m Abstand'))+' · '+r.points.toFixed(1)+' Punkte'):
+      (r?.duplicate?'Begriff bereits vergeben · 0 Punkte':r?.spelling===false?'Schreibweise prüfen · Nächste Lösung · '+r.target.name+' · 0 Punkte':(arms?(r.points?'Richtig zugeordnet':'Gehört zu '+t.name+' · gewählt '+tasks[placed[index].slot].name):
+      (r.points===100?'Volltreffer':metres(r.distance)+' Abstand'))+' · '+r.points.toFixed(1)+' Punkte'):
       arms?'Klicke das passende Namensschild an.':
-      hand>=0?(region?(t.shore?'Gegenüberliegendes Seeufer':'Gemeinsame Landgrenze')+' · ':'')+
+      hand>=0?(region&&!t.blank?(t.shore?'Gegenüberliegendes Seeufer':'Gemeinsame Landgrenze')+' · ':'')+
       (t.blank?'Aufs Relief klicken und Namen eingeben.':'Klicke zum Setzen auf das Relief.'):
-      complete()?(forest?'Alle acht Wälder sind beschriftet.':'Alle Pflichtschilder stehen. Du kannst noch korrigieren.'):
-      'Nimm ein Schild von den Tischen an der linken Wand.');
+      complete()?(forest?'Alle drei Wälder sind beschriftet.':'Alle Pflichtschilder stehen. Du kannst noch korrigieren.'):
+      forest?'Hole einen Joker vom Tisch rechts.':'Pflichtschilder links · Drei freiwillige Joker rechts.');
     ui('b').textContent=heading;ui('h2').textContent=title;ui('.notice').textContent=note;
     ui('.clue').textContent=results?'Zahl wählen, um die Antwort anzusehen.':arms?'Ordne jedes Wappen einem Namen zu.':'Gesetzte Schilder kannst du über ihre Nummer versetzen. Kartenebenen am Tisch wechseln.';
     ui('progress').max=required;ui('progress').value=amount();
@@ -1923,7 +1927,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     }
     steps.forEach((b,i)=>{
       b.textContent=i+1;b.title=arms&&!results?'Wappen '+(i+1):(arms?queue[i]:tasks[i]).name;
-      b.disabled=!arms&&!results&&!placed[i];
+      b.disabled=(!arms||!!results)&&!placed[i];
       b.className=((hand===i||(results||arms)&&index===i)?'chosen ':'')+(results?.[i]?(results[i].points===100?'hit':'miss'):placed[i]?'set':'');
     });
     badge.hidden=hand<0||dlg.open||done||engine.dialogOpen||!!results;
@@ -1936,12 +1940,12 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   editor.innerHTML='<form><label></label><input maxlength="42" required autocomplete="off"><p></p><div><button type="button" class="secondary">Abbrechen</button><button type="submit">Schild setzen</button></div></form>';
   document.body.append(editor);
   const input=editor.querySelector('input');
-  let pending=null;
+  let pending=null,sequence=0;
   function edit(value){
     pending=value;engine.dialogOpen=true;engine.releaseMouse();badge.hidden=true;
-    editor.querySelector('label').textContent=forest?'Wie heisst dieser Wald?':'Wie heisst dieses Gewässer?';
-    editor.querySelector('p').textContent='Dein eigener Name wird nicht benotet.';
-    input.value=placed[index]?tasks[index].name:'';
+    editor.querySelector('label').textContent=['','Wie heisst dieses Gewässer?','Wie heisst dieser Wald?','Wie heisst dieser Ort oder diese Flur?','Wie heisst dieser Verkehrsweg?','Wie heisst diese Gemeinde?'][theme];
+    editor.querySelector('p').textContent='Jeder Begriff zählt nur einmal. Pflichtnamen, Wiederholungen und Schreibfehler geben als Joker 0 Punkte.';
+    input.spellcheck=false;input.setCustomValidity('');input.oninput=()=>input.setCustomValidity('');input.value=placed[index]?tasks[index].name:'';
     editor.showModal();input.focus();input.select();
   }
   function endEdit(){
@@ -1952,8 +1956,11 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   editor.querySelector('button').onclick=endEdit;
   editor.onkeydown=e=>e.stopPropagation();
   editor.querySelector('form').onsubmit=e=>{
-    e.preventDefault();const name=input.value.trim().replace(/\s+/g,' ');
-    if(!name){input.focus();return;}
+    e.preventDefault();const name=input.value.trim().normalize('NFC');
+    if(!name){
+      input.setCustomValidity('Bitte gib einen Namen ein.');input.reportValidity();return;
+    }
+    pending.order=placed[index]&&tasks[index].name===name?placed[index].order:++sequence;
     tasks[index].name=name;placed[index]=pending;hand=-1;message='';endEdit();
   };
   function world(p){
@@ -1961,16 +1968,16 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     const origin=relief.root.localToWorld(new T.Vector3(x,relief.size.height+.2,z));
     return engine.groundHit(origin,new T.Vector3(0,-1,0))?.point;
   }
-  const slots=tasks.map(t=>t.anchor);
+  const slots=fixed.map(t=>t.anchor);
   function boards(){
     return tasks.map((t,i)=>{
       const k=arms?placed.findIndex(v=>v?.slot===i):i;
       const p=arms?slots[i]:placed[k]?.p;
       if(!p)return null;
       const selected=(arms||results?index:hand)===k,hit=results?.[k],style=palette(theme,t.name);
-      return {p,point:arms?t.world:placed[k].point,name:t.name,selected,pick:arms?()=>assign(i):()=>take(i),ink:hit?"white":style.ink,
+      return {p,point:arms?t.world:placed[k].point,name:hit?.duplicate?t.name+' · doppelt · 0 P.':hit?.spelling===false?t.name+' → '+hit.target.name:t.name,selected,pick:arms?()=>assign(i):()=>take(i),ink:hit?"white":style.ink,
         color:hit?(hit.points===100?'#00624c':'#a23222'):style.color,
-        crest:arms&&k>=0?crests.find(c=>c.alt===queue[k].name):null};
+        crest:arms&&k>=0?crests.find(c=>c.alt===(results?t:queue[k]).name):null};
     });
   }
   let signs=[],boxes=[];
@@ -1979,7 +1986,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   }
   projector.references=c=>{
     if(theme===4&&projector.active.has(4)){
-      for(const t of tasks){
+      for(const t of fixed){
         const {rail,line}=palette(theme,t.name);
         c.save();c.beginPath();drawVector(c,t.geometry,xy);
         c.strokeStyle=rail?'#69212b':'#303640';c.lineWidth=rail?9:7.5;c.stroke();
@@ -1989,22 +1996,50 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       }
     }
   };
+  const metres=d=>(d<51?Math.ceil(d*10)/10:Math.round(d))+' m';
   projector.overlay=c=>{
+    const reserved=[];
     boxes=[];c.save();c.lineJoin=c.lineCap='round';
-    if(results&&!arms&&results[index]){
-      const r=results[index],t=current();
+    if(results&&!arms){
+      const active=results[index];
       if(theme!==3){
-        c.beginPath();drawVector(c,t.geometry,xy);c.strokeStyle='white';c.lineWidth=13;c.stroke();
-        c.strokeStyle='#007957';c.lineWidth=7;c.stroke();
+        c.beginPath();drawVector(c,active.target.geometry,xy);c.strokeStyle='white';c.lineWidth=10;c.stroke();
+        c.strokeStyle='#007957';c.lineWidth=5;c.stroke();
       }
-      if(r.points<100){
-        c.beginPath();c.moveTo(...xy(placed[index].p));c.lineTo(...xy(r.point));c.setLineDash([9,6]);c.lineWidth=5;c.strokeStyle='#112842';c.stroke();c.setLineDash([]);
-        c.beginPath();c.arc(...xy(r.point),12,0,Math.PI*2);c.fillStyle='#00805f';c.fill();
+      const labels=[];
+      for(const [i,r] of results.entries()){
+        if(!r)continue;
+        const [x,y]=xy(placed[i].p),[a,b]=xy(r.point);
+        if(r.distance>50){
+          c.beginPath();c.moveTo(x,y);c.lineTo(a,b);
+          const dash=Math.min(10,Math.hypot(a-x,b-y)/5);
+          c.setLineDash([dash,dash]);c.strokeStyle='#fff';c.lineWidth=5;c.stroke();
+          c.strokeStyle='#182736';c.lineWidth=2.5;c.stroke();c.setLineDash([]);
+          labels.push([(x+a)/2,(y+b)/2,metres(r.distance),i]);
+        }
+        c.beginPath();c.arc(a,b,r.distance>50?4:12,0,Math.PI*2);
+        c.lineWidth=3;c.strokeStyle='#007957';c.stroke();if(r.distance>50){c.fillStyle='#00b77e';c.fill();}
       }
+      c.font='bold 22px sans-serif';c.textAlign='center';c.textBaseline='middle';
+      const occupied=reserved;
+      for(const [x,y,text,i] of labels.sort((a,b)=>(b[3]===index)-(a[3]===index))){
+        const width=c.measureText(text).width+14,left=Math.min(1198-width,Math.max(2,x-width/2));
+        let top;
+        for(let j=0;j<52;j++){
+          top=y+(j%2?15:-45)+(j%2?1:-1)*Math.floor(j/2)*32;
+          if(top>0&&top<1723&&!occupied.some(o=>left<o.right&&left+width>o.left&&Math.abs(top-o.top)<32))break;
+        }
+        top=Math.max(1,Math.min(1722,top));occupied.push({left,right:left+width,top});
+        c.fillStyle=i===index?'#ffd873':'#ffffff';c.fillRect(left,top,width,29);
+        c.lineWidth=2;c.strokeStyle='#102839';c.strokeRect(left,top,width,29);
+        c.fillStyle='#102839';c.fillText(text,left+width/2,top+15);
+      }
+      c.textBaseline='alphabetic';
     }
     for(const [i,sign] of signs.entries()){
       if(!sign)continue;
       const [x,y]=xy(sign.p);
+      const markerSize=results&&!arms&&results[i]?.distance>50?3:sign.selected?11:8;
       if(map.isConnected){
         c.font='bold 28px sans-serif';
         const text=(arms?'':(i+1)+' · ')+sign.name;
@@ -2013,7 +2048,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
         let top;
         for(let j=0;j<35;j++){
           top=y+(j%2?25:-75)+(j%2?1:-1)*Math.floor(j/2)*55;
-          if(top>0&&top<1703&&!boxes.some(b=>left<b.left+b.w&&left+w>b.left&&Math.abs(top-b.top)<53))break;
+          if(top>0&&top<1703&&!reserved.some(o=>left<o.right&&left+w>o.left&&top<o.top+32&&top+53>o.top)&&!boxes.some(b=>left<b.left+b.w&&left+w>b.left&&Math.abs(top-b.top)<53))break;
         }
         top=Math.max(2,Math.min(1702,top));
         boxes.push({left,top,w,h,i});
@@ -2022,7 +2057,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
         if(sign.crest){c.fillStyle='white';c.fillRect(left+3,top+2,41,46);c.drawImage(sign.crest,left+5,top+3,37,44);}
         c.textAlign='center';c.fillStyle=sign.ink;c.fillText(text,left+w/2+(sign.crest?21:0),top+35,w-(sign.crest?54:16));
       }
-      c.beginPath();c.arc(x,y,sign.selected?11:8,0,Math.PI*2);c.fillStyle=sign.color;c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke();
+      c.beginPath();c.arc(x,y,markerSize,0,Math.PI*2);c.fillStyle=sign.color;c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke();
     }
     c.restore();
   };
@@ -2040,13 +2075,13 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       if(Math.min(...dist)>660){message='Ziele auf ein vorgestecktes Schild.';status();return;}
       return assign(dist.indexOf(Math.min(...dist)));
     }
-    if(hand<0){message='Nimm zuerst ein Schild vom Wandtisch links.';status();return;}
+    if(hand<0){message='Nimm zuerst ein Schild vom Wandtisch.';status();return;}
     index=hand;
     if(tasks[index].blank)return edit({p,point});
     placed[index]={p,point};hand=-1;message='';refresh();
   },()=>{projector.render();status();});
   engine.terrain.map=map;
-  if(region)tasks.forEach(t=>t.world=world(t.anchor));
+  if(region)fixed.forEach(t=>t.world=world(t.anchor));
   function closeAtlas(resume=true){
     if(!dlg.open)return;
     dlg.close();map.remove();projector.render();status();if(resume)engine.captureMouse();
@@ -2058,6 +2093,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   map.onclick=ev=>{
     const rect=map.getBoundingClientRect(),x=(ev.clientX-rect.left)*1200/rect.width,y=(ev.clientY-rect.top)*1754/rect.height;
     const box=boxes.find(b=>x>=b.left&&x<=b.left+b.w&&y>=b.top&&y<=b.top+b.h);
+    if(results&&box&&!arms)return take(box.i);
     if(results||done||!count)return;
     if(arms&&box)return assign(box.i);
     if(!arms&&box&&hand<0)return take(box.i);
@@ -2066,16 +2102,18 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   };
   function advance(){
     if(done)return;
-    if(forest&&complete()||results&&total>=minimum&&(!region||arms)){
+    if(results&&total>=minimum&&(!region||arms)){
       done=true;preview.hidden=true;closeAtlas(false);engine.leaveTerrain();engine.completeLevel();return;
     }
     if(results){
       if(total>=minimum){
-        arms=true;queue=[...tasks];
+        arms=true;tasks.length=count=base;queue=[...fixed];
+        steps.splice(base).forEach(b=>b.remove());
         for(let i=count-1;i;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]];}
         projector.localOnly=false;projector.updateArea();
       }
-      index=0;hand=-1;placed.fill(null,0,required);results=null;message='';refresh();return;
+      index=0;hand=-1;placed=Array(count).fill(null);results=null;minimum=required*60;
+      blanks.forEach((t,i)=>t.name='Joker '+(i+1));message='';refresh();return;
     }
     if(!complete()){
       if(!arms||!placed[index])return;
@@ -2083,9 +2121,15 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       if(index<0)index=placed.findIndex(v=>!v);
       message='';refresh();return;
     }
-    hand=-1;results=placed.slice(0,required).map((v,i)=>arms?{points:tasks[v.slot]===queue[i]?100:0}:score(v.p,tasks[i].geometry,config.tolerance,tasks[i].radius||0));
-    total=results.reduce((sum,r)=>sum+r.points,0);index=0;
-    engine.leaveTerrain();refresh();if(!dlg.open)openAtlas();
+    hand=-1;message='';
+    const duplicates=arms?new Set():duplicateJokers(tasks,placed);
+    results=placed.map((v,i)=>!v?null:arms?{points:tasks[v.slot]===queue[i]?100:0}:
+      tasks[i].blank?jokerScore(v.p,tasks[i].name,catalog,duplicates.has(i)):
+      {...score(v.p,tasks[i].geometry,config.tolerance,tasks[i].radius||0),target:tasks[i]});
+    minimum=60*results.filter(Boolean).length;
+    total=results.reduce((sum,r)=>sum+(r?.points||0),0);
+    index=Math.max(0,results.findIndex(r=>r&&r.points<100));
+    engine.leaveTerrain();refresh();
   }
   dlg.oncancel=ev=>{ev.preventDefault();closeAtlas();};
   ui('.back').onclick=()=>closeAtlas();ui('.submit').onclick=advance;
@@ -2096,7 +2140,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       if(results||done)return;
       if(arms){
         engine.setRay();
-        const faces=engine.terrain.boards.map(b=>b.plate);
+        const faces=engine.terrain.boards.slice(0,base).map(b=>b.plate);
         const hits=[];for(const face of faces)T.Mesh.prototype.raycast.call(face,engine.ray,hits);const hit=hits.sort((a,b)=>a.distance-b.distance)[0];
         if(hit)return assign(faces.indexOf(hit.object));
       }

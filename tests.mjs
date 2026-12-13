@@ -5,7 +5,7 @@ import {codeForLevel,levelFromCode} from './crypto.js';
 const read=name=>JSON.parse(fs.readFileSync(new URL('./assets/maps/'+name+'.geojson',import.meta.url)));
 const line={type:'MultiLineString',coordinates:[[[0,0],[1000,0]],[[0,800],[300,800]]]};
 assert.equal(score([300,0],line).points,100);
-assert.equal(score([300,260],line).points,50);
+assert.equal(score([300,100],line).points,50);
 assert.equal(score([300,800],line).points,100);
 assert.equal(score([1500,0],line).points,0);
 assert.equal(score([6000,0],line).points,0);
@@ -39,8 +39,8 @@ for(let i=1;i<=5;i++)assert.equal(levelFromCode(codeForLevel(i,'MUSTER'),'MUSTER
 console.log('LV95, Geometrien, Schwellenwerte, Kartendaten und Vigenère geprüft.');
 
 assert.equal(score([250,19.99],line).points,100);
-assert.ok(score([250,20],line).points<100);
-assert.equal(score([250,200],line,500,200).points,100);
+assert.ok(score([250,50.1],line).points<100);
+assert.equal(score([250,50.10],line,150,200).points,100);
 for(const [theme,count] of [[1,13],[3,15],[4,11],[5,10]]){
  const a=JSON.parse(fs.readFileSync(new URL('./assets/maps/quiz'+theme+'.json',import.meta.url)));
  assert.equal(a.length,count);assert.equal(new Set(a.map(t=>t.name)).size,count);
@@ -50,4 +50,26 @@ for(const [theme,count] of [[1,13],[3,15],[4,11],[5,10]]){
    assert.equal(score(p,t.geometry).points,100,t.name);
  }
 }
-console.log('20-m-Grenze, Ortsradien und alle 49 Geometrien geprüft.');
+console.log('50-m-Grenze, Ortsradien und alle 49 Geometrien geprüft.');
+import {jokerScore} from './geo-quiz.js';
+for(const [m,p] of [[0,100],[50,100],[51,99],[100,50],[149,1],[150,0],[151,0]])assert.equal(score([300,m],line).points,p);
+assert.deepEqual(score([300,200],line,150,100).point,[300,100]);
+for(let i=1;i<=5;i++){
+ const catalog=JSON.parse(fs.readFileSync(new URL('./assets/maps/joker'+i+'.json',import.meta.url)));
+ const pin=[2691000,1231000];
+ for(const t of catalog)assert.ok(Number.isFinite(score(pin,t.geometry).distance));
+ const target=jokerScore(pin,'?',catalog).target;
+ const here=score(pin,target.geometry).point;
+ assert.equal(jokerScore(here,target.name,catalog).points,100);
+ assert.equal(jokerScore(here,target.name.toLowerCase(),catalog).points,0);
+}
+import {duplicateJokers} from './geo-quiz.js';
+const cards=[{name:'Zürichsee'},...['Reidholz','Zürichsee','Reidholz'].map(name=>({name,blank:true}))];
+const positions=[null,{order:3},{order:1},{order:2}];
+const duplicates=duplicateJokers(cards,positions);
+assert.deepEqual([...duplicates],[2,1]);
+const targets=cards.map(t=>({...t,geometry:line}));
+assert.deepEqual(cards.map((t,i)=>jokerScore([300,0],t.name,targets,duplicates.has(i)).points),[100,0,0,100]);
+assert.equal(jokerScore([300,0],'reidholz',targets).points,0);
+assert.equal(duplicateJokers(cards,[null,{order:1},null,null]).size,0);
+console.log('Pflichtnamen, Joker-Reihenfolge und Schreibweise geprüft.');

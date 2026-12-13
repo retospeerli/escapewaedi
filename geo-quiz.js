@@ -52,10 +52,36 @@ export function nearest(p,g){
   if(!Number.isFinite(best.distance))throw Error('Keine gültige Zielgeometrie');
   return best;
 }
-export function score(pin,target,tolerance=500,radius=0){
-  if(!(tolerance>20&&Number.isFinite(tolerance)&&radius>=0))throw RangeError('Ungültige Toleranz');
+export function score(pin,target,tolerance=150,radius=0){
   const hit=nearest(pin,target);
   const distance=Math.max(0,hit.distance-radius);
-  const points=distance<20?100:Math.min(99.9,Math.max(0,100*(tolerance-distance)/(tolerance-20)));
-  return {...hit,distance,points};
+  const point=distance?pin.map((v,i)=>v+(hit.point[i]-v)*distance/hit.distance):pin;
+  const points=Math.min(100,Math.max(0,100*(tolerance-distance)/(tolerance-50)));
+  return {distance,point,points};
+}
+export function jokerScore(pin,input,catalog,duplicate=false){
+  const name=input.trim().normalize('NFC');
+  // Ein unbekannter Name erhält die nächstgelegene Lösung als Lernhilfe.
+  const target=catalog.find(t=>t.name===name);
+  let best;
+  for(const t of target?[target]:catalog){
+    const r=score(pin,t.geometry,150,t.radius||0);
+    if(!best||r.distance<best.distance)best={...r,target:t};
+  }
+  return {...best,duplicate,spelling:!!target,points:target&&!duplicate?best.points:0};
+}
+
+// Pflichtbegriffe bleiben reserviert. Bei Jokern zählt die Reihenfolge der Beschriftung.
+export function duplicateJokers(tasks,placed){
+  const key=t=>t.name.trim().normalize('NFC');
+  const used=new Set(tasks.filter(t=>!t.blank).map(key));
+  const duplicates=new Set();
+  const indices=tasks.map((_,i)=>i).filter(i=>tasks[i].blank&&placed[i]);
+  indices.sort((a,b)=>placed[a].order-placed[b].order);
+  for(const i of indices){
+    const name=key(tasks[i]);
+    if(used.has(name))duplicates.add(i);
+    used.add(name);
+  }
+  return duplicates;
 }
