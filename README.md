@@ -1,4 +1,4 @@
-# Geografie-Escape-Room V1.13 – Wädenswil
+# Geografie-Escape-Room V1.15 – Wädenswil
 Den ZIP-Inhalt mit index.html im Hauptverzeichnis auf GitHub Pages bereitstellen (main, /).
 Die Startdatei index.html enthält die Spielmodule, Three.js, STL und GeoJSON. Alle benötigten Kartenbilder sind als WebP oder PNG direkt eingebettet. Die PNGs im assets-Ordner dienen als Reserve und der modularen Version. Nur die interaktiven Wandseiten benötigen weiterhin Internet. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
 
@@ -98,3 +98,8 @@ Nach der letzten Tür ist der Escape-Room geschafft. Auf dem Abschlussbildschirm
 - Ab vier Treffern gibt es Bronze, ab sieben Silber und ab zehn Gold. Alle anderen erhalten ein Flugabzeichen.
 - Der Rekord wird pro Spielername auf diesem Browser gespeichert, sofern lokaler Speicher verfügbar ist. Die Schulnote bleibt unverändert.
 - Esc pausiert. Zurück führt jederzeit zum Abschlussbildschirm. Der Flug kann beliebig wiederholt werden.
+
+## Änderungsübersicht
+
+- V1.15 · Nach der letzten Tür erscheint die Abschlussfrage mit dem vergrösserbaren Bild zielbild.jpg. Die Kinder geben ihre Antwort der Lehrperson oder im LMS ab. Das Spiel übermittelt und bewertet diese Antwort nicht. Der Bonusflug ist unabhängig davon verfügbar. Das Foto ist auch direkt in index.html enthalten.
+- V1.14 · Freiwilliger Segelflug über Wädenswil nach Abschluss der fünf Räume.

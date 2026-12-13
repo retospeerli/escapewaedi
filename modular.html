@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#10171d">
-  <title>Geografie-Escape-Room V1.13</title>
+  <title>Geografie-Escape-Room V1.15</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; --ink:#e8f2f4; --muted:#a6bac1; --accent:#84e6d3; }
     * { box-sizing:border-box; }
@@ -168,6 +168,17 @@
 #flight footer{bottom:16px;font-size:.88rem}
 #flight .medal{margin:22px auto 15px;width:94px;height:94px;line-height:76px;background:linear-gradient(135deg,white,var(--metal) 55%,#0003);border:8px double var(--metal);color:#13324a;font-size:54px;border-radius:50%;box-shadow:0 0 32px #fff1b344}
 @media(max-width:640px){#flight .flightBar{gap:5px;font-size:.8rem;padding:8px}#flight small{display:none}#flight button{padding:9px}#flight footer{font-size:.67rem}}
+#success.final .panel{width:min(1220px,96vw);display:grid;grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr);align-items:center;gap:clamp(16px,3vw,40px);padding:clamp(14px,2vw,28px)}
+#photoOpen{position:relative;display:block;padding:0;border:0;background:#081a25;overflow:hidden;cursor:zoom-in}
+#photoOpen img{display:block;width:100%;max-height:78dvh;object-fit:contain}
+#photoOpen span{position:absolute;bottom:10px;right:10px;border-radius:6px;font-size:.82rem;padding:7px 10px;background:#0a1b2adc;color:white}
+#success.final #successTitle{font-size:clamp(1.55rem,2.5vw,2.2rem);line-height:1.14}
+#success.final #successGrade{font-size:.85rem;color:var(--muted)}
+#photoZoom{background:#07121df7;max-width:none;max-height:none;width:100vw;height:100dvh;border:none;padding:0;overflow:auto}
+#photoZoom img{display:block;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+#photoZoom.big img{width:max(145vw,2048px);height:auto;cursor:zoom-out}
+#photoZoom button{position:fixed;top:12px;right:14px;z-index:1}
+@media(max-width:810px){#success.final{align-items:start;padding:10px}#success.final .panel{grid-template-columns:1fr}#photoOpen img{max-height:44dvh}}
 </style>
   <!-- Feste Three.js-Version; die Ego-Steuerung ist in engine.js implementiert. -->
   <script type="importmap">
@@ -196,7 +207,7 @@
 
   <section class="overlay" id="start" aria-labelledby="startTitle">
     <div class="panel start-panel">
-      <div class="tag">V1.13 · Wädenswil · Tutorial + 5 Labore</div>
+      <div class="tag">V1.15 · Wädenswil · Tutorial + 5 Labore</div>
       <h1 id="startTitle">Geografie-<br>Escape-Room</h1>
       <p class="muted">Erkunde das Relief von Wädenswil. Mit M öffnest du die grosse Karte. Im Quiz kannst du direkt darauf klicken. Löse zuerst das Tutorial. Finde Gewässer, Siedlungen und Verkehrswege. Ab 60 % der Punkte öffnet sich die Tür.</p>
       <div id="preview" hidden>
@@ -250,14 +261,18 @@
 
   <section class="overlay" id="success" role="dialog" aria-modal="true" aria-labelledby="successTitle" hidden>
     <div class="panel">
+      <button type="button" id="photoOpen" hidden><img id="finalPhoto" alt="Luftaufnahme einer Gebäudegruppe am See"><span>Bild vergrössern ↗</span></button>
+      <div>
       <div class="tag" id="successTag"></div>
       <h2 id="successTitle">Die Tür ist offen!</h2>
       <p id="successGrade"></p><p id="successText"></p>
       <div id="codeBlock"><output id="nextCode"></output><p id="codeHint" class="muted"></p></div>
       <div class="actions"><button id="bonus" hidden>Bonusflug starten</button><button id="next">Nächstes Labor betreten</button><button class="secondary home">Zum Startbildschirm</button></div>
+      </div>
     </div>
   </section>
 
+  <dialog id="photoZoom" aria-label="Abschlussbild"><button id="closePhoto">Schliessen ×</button><img id="largePhoto" alt="Luftaufnahme einer Gebäudegruppe am See"></dialog>
   <section class="overlay" id="codeDialog" role="dialog" aria-modal="true" aria-labelledby="codeTitle" hidden>
     <div class="panel"><div class="tag">Türterminal</div><h2 id="codeTitle">Türöffner</h2>
       <form id="doorForm" novalidate><label id="doorLabel" for="doorCode">Buchstabencode</label><input id="doorCode" autocomplete="off" spellcheck="false" maxlength="24" required><div id="numberPad" hidden></div><p id="doorError" class="error" role="alert"></p><button type="submit">Tür entriegeln</button><button type="button" id="doorCancel" class="secondary">Zurück ins Labor</button></form>
@@ -501,13 +516,29 @@
           const {bonusFlight}=await import('./flug.js?v=113');
           await bonusFlight(engine,player);
         }catch(error){
-          console.error(error);$('successText').textContent='Du hast alle Räume geschafft. Der Bonusflug konnte nicht geladen werden. Versuche es nochmals.';
+          console.error(error);$('bonus').title='Flug konnte nicht geladen werden. Bitte nochmals versuchen.';
         }finally{$('bonus').disabled=false;$('bonus').textContent='Bonusflug starten';}
+      };
+      $('photoOpen').onclick=()=>{
+        $('largePhoto').src=$('finalPhoto').src;
+        $('photoZoom').classList.remove('big');
+        $('photoZoom').showModal();
+      };
+      $('closePhoto').onclick=()=>$('photoZoom').close();
+      $('largePhoto').onclick=e=>{
+        const zoom=$('photoZoom');
+        if(zoom.classList.toggle('big')){
+          zoom.scrollLeft=e.clientX/innerWidth*zoom.scrollWidth-innerWidth/2;
+          zoom.scrollTop=e.clientY/innerHeight*zoom.scrollHeight-innerHeight/2;
+        }
       };
       function showSuccess() {
         const last = level === LEVEL_COUNT;
+        $('success').classList.toggle('final',last);
+        $('photoOpen').hidden=!last;
+        if(last)$('finalPhoto').src='./zielbild.jpg';
         $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Testraum abgeschlossen`:level===0?'Tutorial geschafft':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
-        $('successTitle').textContent = last ? 'Du hast alle Labore geschafft!' : 'Du hast das Labor verlassen!';
+        $('successTitle').textContent = last ? 'Welches Gebäude ist das? Wo?' : 'Du hast das Labor verlassen!';
         $('successGrade').hidden=!engine.roundFeedback;
         $('successGrade').textContent=engine.roundFeedback?.split('\n')[0]||'';
         $('successText').textContent = last ? 'Du hast den Geografie-Escape-Room gelöst.' : `Dein Zugangscode für Labor ${level + 1}:`;
@@ -515,10 +546,14 @@
         $('nextCode').textContent = last ? '' : codeForLevel(level + 1, player);
         $('codeHint').textContent = last ? '' : `Notiere: Labor ${level + 1}, Code und Spielername ${player}.`;
         $('bonus').hidden=!last;
-        if(last)$('successText').textContent=player+', du hast alle fünf Räume geschafft! Dein Segelflug über Wädenswil ist freigeschaltet.';
+        if(last){
+          $('successTag').textContent='Alle Räume geschafft · Abschlussfrage';
+          $('successText').textContent='Nenne das Gebäude und beschreibe seinen Standort. Gib deine Antwort deiner Lehrperson oder im LMS ab.';
+          $('bonus').textContent='Bonusflug starten · freiwillig';
+        }
         $('next').hidden = last;
         show('success');
-        (last ? $('bonus') : $('next')).focus();
+        (last ? $('photoOpen') : $('next')).focus();
       }
       for (const id of ['newName','loginName']) {
         $(id).addEventListener('input', e => {
