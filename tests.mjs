@@ -73,3 +73,12 @@ assert.deepEqual(cards.map((t,i)=>jokerScore([300,0],t.name,targets,duplicates.h
 assert.equal(jokerScore([300,0],'reidholz',targets).points,0);
 assert.equal(duplicateJokers(cards,[null,{order:1},null,null]).size,0);
 console.log('Pflichtnamen, Joker-Reihenfolge und Schreibweise geprüft.');
+import {forestName} from './geo-quiz.js';
+const woods=JSON.parse(fs.readFileSync(new URL('./assets/maps/quiz2.json',import.meta.url)));
+assert.equal(woods.length,15);
+assert.equal(forestName('Gulmenwald',woods),'Gulmenholz');
+assert.equal(forestName('Gulmenholtz',woods),'Gulmenholtz');
+assert.equal(forestName('Brandholz',[{name:'Brand'}]),'Brand');
+for(const [name,pin] of [['Gulmenholz',[2691873,1231827]],['Winterbergholz',[2691285,1232624]],['Gerenholz',[2693374,1229559]],['Chaltenbodenholz',[2690950,1229150]],['Hüttner Egg',[2692870,1224169]]]){
+ assert.equal(score(pin,woods.find(t=>t.name===name).geometry).points,100);
+}

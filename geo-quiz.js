@@ -85,3 +85,12 @@ export function duplicateJokers(tasks,placed){
   }
   return duplicates;
 }
+
+// Varianten bezeichnen genau ein Waldgebiet. Orthografie des Stamms bleibt verbindlich.
+export function forestName(input,catalog){
+  const name=input.trim().normalize('NFC');
+  if(catalog.some(t=>t.name===name))return name;
+  const stem=s=>s.replace(/(?:holz|wald)$/u,'');
+  if(!/(?:holz|wald)$/.test(name))return name;
+  return catalog.find(t=>stem(t.name)===stem(name))?.name??name;
+}

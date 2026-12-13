@@ -1,5 +1,5 @@
 import {buildMapRoom} from './projector-engine.js?v=113';
-export const INSTRUCTIONS='Hole rechts drei Joker. Markiere drei verschiedene Wälder und schreibe ihre Namen genau wie auf der Karte. M öffnet die Karte. Enter prüft alle. Du brauchst 60 %.';
+export const INSTRUCTIONS='Wähle aus 15 Waldtafeln links und drei Jokern rechts. Sammle 700 Punkte. Sieben Volltreffer reichen, Teilpunkte aus weiteren Wäldern zählen mit. Schild zum Versetzen anklicken. Enter prüft alle gesetzten Tafeln.';
 export const PLACEHOLDER=false;
 export function buildLevel(engine){
   buildMapRoom(engine,{

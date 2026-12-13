@@ -215,7 +215,25 @@ Zürichsee
 Ängibächli
 Äscherbächli
 
-Waldstücke und Flurnamen im Wald · 44
+Wahltafeln im Waldraum · 15 reservierte Namen
+Rötibodenholz
+Gulmenholz
+Grossholz
+Winterbergholz
+Gerenholz
+Reidholz
+Hüttner Egg
+Torholz
+Rainholz
+Schliereggholz
+Rinderholz
+Widenholz
+Langholz
+Auholz
+Chaltenbodenholz
+
+Waldjoker · 35 weitere Gebiete
+Auch die Endungen -holz und -wald gelten für denselben Flurnamen.
 Albiswald
 Birchwald
 Bitschachen
@@ -228,33 +246,24 @@ Farenweidhölzli
 Firabig
 Gigeren
 Gottschalkenbergweid
-Grossholz
 Gschwänd
 Gwandlenbrüggli
 Herrenwald
 Hinter Teufenbach
 Höhronenboden
 Hüttnerbrugg
-Langholz
 Langmooshalden
 Neubadholz
 Ob der Chrää
-Rainholz
 Rechberghölzli
-Reidholz
-Rinderholz
 Rossstand
-Rötibodenholz
 Rüti
-Schliereggholz
 Sihlsprung
 Suener
 Tiersel
-Torholz
 Unter Sagi
 Vorder Langmooshalden
 Waldhalden
-Widenholz
 Widenwald
 Zürrerhölzli
 Änderholz

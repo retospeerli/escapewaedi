@@ -986,7 +986,15 @@ export class LabEngine {
         const hit=this.aimGround();
         if(hit&&hit.distance<=this.interactionReach){this.enterTerrain();return;}
       }
-      if(this.walk){if(e.button===0)this.placePin();return;}
+      if(this.walk){
+        if(e.button===0){
+          const target=this.pick();
+          if(target&&this.terrain.boards?.some(b=>b?.group.visible&&b.plate===target))
+            this.objects.get(target).onClick();
+          else this.placePin();
+        }
+        return;
+      }
       const obj=this.held||this.pick(),o=this.objects.get(obj);
       if(!this.held&&(e.button===0||e.button===2)){
         const notice=o?.lockedHint?.();if(notice){this.showInteractionNotice(notice);return;}
