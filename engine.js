@@ -1,6 +1,9 @@
 import { MeshBVH, acceleratedRaycast } from './vendor/bvh.js';
 import * as THREE from 'three';
 export { THREE };
+const atlasNode=document.getElementById('atlasImages');
+const packed=atlasNode?JSON.parse(atlasNode.textContent):{};
+export const packedImage=url=>packed[url];
 
 // 1 Welt-Einheit = 1 Meter. Y ist die Höhe.
 const ROOM = 8.5, CEILING = 7.5;
@@ -275,18 +278,29 @@ export class LabEngine {
   }
 
   installWallMap(){
-    const url='https://map.geo.admin.ch/#/map?lang=de&center=2690788.34,1228635.65&z=4.748&topic=ech&layers=ch.swisstopo.zeitreihen@year=1864,f;ch.bfs.gebaeude_wohnungs_register,f;ch.bav.haltestellen-oev,f;ch.swisstopo.swisstlm3d-wanderwege,f;ch.vbs.schiessanzeigen,f;ch.astra.wanderland-sperrungen_umleitungen,f&bgLayer=ch.swisstopo.pixelkarte-farbe';
+    const screens=[this.installScreen(false),this.installScreen(true)];
+    this.wallMedia={
+      get active(){return screens.some(s=>s.active);},
+      update:()=>screens.forEach(s=>s.update()),
+      powerOff:()=>screens.forEach(s=>s.powerOff()),
+      dispose:()=>screens.forEach(s=>s.dispose())
+    };
+  }
+  installScreen(pano){
+    const shortcut=pano?'KeyP':'KeyK';
+    const url=pano?'https://www.thinglink.com/view/scene/2049408343482644966':'https://map.geo.admin.ch/#/map?lang=de&center=2690788.34,1228635.65&z=4.748&topic=ech&layers=ch.swisstopo.zeitreihen@year=1864,f;ch.bfs.gebaeude_wohnungs_register,f;ch.bav.haltestellen-oev,f;ch.swisstopo.swisstlm3d-wanderwege,f;ch.vbs.schiessanzeigen,f;ch.astra.wanderland-sperrungen_umleitungen,f&bgLayer=ch.swisstopo.pixelkarte-farbe';
     const embed=url.replace('#/map?', '#/embed?');
-    const root=new THREE.Group();root.position.set(4.85,2.68,-ROOM+.21);
+    const root=new THREE.Group();root.position.set(pano?4.85:-4.85,2.68,-ROOM+.21);
     root.add(box(5.30,3.40,.12,mat(0x132634),0,0,0));
-    const preview=new THREE.TextureLoader().load('./assets/maps/2.png');
+    const previewUrl=pano?'./assets/tutorial/1.png':'./assets/tutorial/2.png';
+    const preview=new THREE.TextureLoader().load(packedImage(previewUrl)||previewUrl);
     preview.colorSpace=THREE.SRGBColorSpace;preview.repeat.y=.385;preview.offset.y=.34;
-    const panel=new THREE.Mesh(new THREE.PlaneGeometry(5.12,2.88),new THREE.MeshBasicMaterial({map:preview,toneMapped:false}));
+    const panel=new THREE.Mesh(new THREE.PlaneGeometry(5.12,pano?2.56:2.88),new THREE.MeshBasicMaterial({map:preview,toneMapped:false}));
     panel.position.set(0,.16,.065);root.add(panel);
     const title=textPanel(5.12,.34,(c,w,h)=>{
       c.fillStyle='#102935';c.fillRect(0,0,w,h);c.fillStyle='#acf7e0';
       c.font='bold '+h*.6+'px sans-serif';c.textAlign='center';
-      c.fillText('map.geo.admin.ch    ·    Anklicken oder K drücken',w/2,h*.72,w*.96);
+      c.fillText(pano?'ThingLink  ·  Wädenswil 360°  ·  Klick oder P':'map.geo.admin.ch    ·    Anklicken oder K drücken',w/2,h*.72,w*.96);
     });
     title.draw('K');title.mesh.position.set(0,-1.49,.067);root.add(title.mesh);
     const host=document.createElement('section');host.className='wallMap';host.hidden=true;
@@ -294,6 +308,16 @@ export class LabEngine {
     document.body.append(host);
     const frame=host.querySelector('iframe'),back=host.querySelector('.back'),variant=host.querySelector('.variant');
     host.querySelector('a').href=url;
+    host.dataset.screen=pano?'panorama':'swisstopo';
+    if(pano){
+      host.querySelector('strong').textContent='ThingLink · Übersicht über die Stadt Wädenswil';
+      variant.remove();
+      frame.title='Übersicht über die Stadt Wädenswil';
+      frame.width='960';frame.height='480';
+      frame.dataset.originalWidth='8192';frame.dataset.originalHeight='4096';
+      frame.allow='gyroscope; accelerometer; magnetometer; fullscreen';
+      frame.setAttribute('scrolling','no');
+    }
     let full=false,active=false;
     variant.onclick=()=>{full=!full;frame.src=full?url:embed;variant.textContent=full?'Kompaktansicht':'Vollansicht';};
     const open=()=>{
@@ -311,13 +335,13 @@ export class LabEngine {
     back.onclick=close;
     const key=e=>{
       if(e.repeat)return;
-      if(active&&(e.code==='Escape'||e.code==='KeyK')){e.preventDefault();close();}
-      else if(e.code==='KeyK'&&this.locked)open();
+      if(active&&(e.code==='Escape'||e.code===shortcut)){e.preventDefault();close();}
+      else if(e.code===shortcut&&this.locked)open();
     };
     window.addEventListener('keydown',key);
     this.register(root,{solid:false,interactive:true,onClick:open});
     const view=new THREE.Matrix4(),px=new THREE.Matrix4(),plane=new THREE.Matrix4();
-    this.wallMedia={
+    return {
       get active(){return active;},
       update:()=>{
         if(active)return;
@@ -327,12 +351,13 @@ export class LabEngine {
         if(host.hidden)return;
         // Project the same live iframe onto the screen in CSS pixels.
         panel.updateWorldMatrix(true,false);camera.updateMatrixWorld();
-        plane.set(.004,0,0,-2.56,0,-.004,0,1.44,0,0,1,0,0,0,0,1);
+        if(pano)plane.set(5.12/960,0,0,-2.56,0,-2.56/480,0,1.28,0,0,1,0,0,0,0,1);
+        else plane.set(.004,0,0,-2.56,0,-.004,0,1.44,0,0,1,0,0,0,0,1);
         const x=innerWidth/2,y=innerHeight/2;
         px.set(x,0,0,x,0,-y,0,y,0,0,1,0,0,0,0,1);
         view.copy(px).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(panel.matrixWorld).multiply(plane);
-        const m=view.elements;
-        if(m[15]<=0||Math.abs((m[12]+640*m[0]+360*m[4])/(m[15]+640*m[3]+360*m[7])-x)>innerWidth*1.5){host.hidden=true;return;}
+        const m=view.elements,cx=pano?480:640,cy=pano?240:360;
+        if(m[15]<=0||Math.abs((m[12]+cx*m[0]+cy*m[4])/(m[15]+cx*m[3]+cy*m[7])-x)>innerWidth*1.5){host.hidden=true;return;}
         if(!frame.hasAttribute('src'))frame.src=embed;
         host.style.transform='matrix3d('+m.join(',')+')';
       },
@@ -438,7 +463,7 @@ export class LabEngine {
   }
   setLevelNumber(number) {
     this.levelNumber=number;
-    this.sign.draw(number===0?'TUTORIAL':`LABOR ${number} / 3`);
+    this.sign.draw(number===0?'TUTORIAL':`LABOR ${number} / 5`);
     this.roomStatus.draw(number===0?'TUTORIAL':`LABOR ${String(number).padStart(2,'0')}`);
   }
   setTask(step,text) { this.onTask(step,text); }
@@ -852,27 +877,64 @@ export class LabEngine {
     }
     if(!hit||hit.point.y<=this.terrain.relief.root.position.y+.00001)
       return this.setTask('lab','Ziele auf das Gelände unter dir. Mit R kehrst du zurück.');
-    if(!this.pin){
-      const pin=new THREE.Group(), canvas=document.createElement('canvas');
-      canvas.width=1024;canvas.height=240;
-      const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
-      const stem=new THREE.Mesh(new THREE.CylinderGeometry(.00041,.00029,.011,10),new THREE.MeshStandardMaterial({color:0x543d25}));
-      const face=new THREE.Mesh(new THREE.PlaneGeometry(.034,.008),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));
-      const board=new THREE.Mesh(new THREE.BoxGeometry(.0345,.0085,.00065),new THREE.MeshStandardMaterial({color:0x482f19}));
-      face.position.z=.00034;board.add(face);board.position.y=.014;stem.position.y=.0055;pin.add(stem,board);
-      pin.traverse(o=>o.raycast=()=>{});
-      this.pin=this.add(pin,{solid:false});
-      pin.write=name=>{
-        const c=canvas.getContext('2d');c.fillStyle='#fff6dc';c.fillRect(0,0,1024,240);
-        c.fillStyle='#97243b';c.fillRect(12,12,1000,216);
-        c.fillStyle='white';c.font='bold 150px sans-serif';c.textAlign='center';c.textBaseline='middle';
-        c.fillText(name,512,130,944);tex.needsUpdate=true;
-      };
-      this.setUpdate(()=>{if(pin.visible)board.lookAt(this.camera.position);});
-    }
-    this.pin.write(this.terrain.signName());
-    this.pin.visible=true;this.pin.position.copy(hit.point);this.pin.scale.setScalar(this.walk?1:10);
     this.terrain.onPin(hit.point.clone());
+  }
+  showBoards(items){
+    const pool=this.terrain.boards??=[];
+    pool.forEach(b=>b.group.visible=false);
+    for(const [i,item] of items.entries()){
+      if(!item)continue;
+      if(!pool[i]){
+        const canvas=document.createElement('canvas');canvas.width=768;canvas.height=208;
+        const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+        const group=this.add(new THREE.Group(),{solid:false});
+        const post=new THREE.Mesh(new THREE.CylinderGeometry(.003,.002,1,8),new THREE.MeshStandardMaterial({color:0x58351c}));
+        const plate=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+        group.add(post,plate);post.raycast=()=>{};plate.raycast=()=>{};
+        pool[i]={group,post,plate,texture,canvas};
+      }
+      const b=pool[i],{group,post,plate,canvas,texture}=b;
+      group.position.copy(item.point);group.visible=true;
+      const key=[item.name,item.color,item.crest?.src?.length,item.crest?.alt].join('/');
+      if(b.key!==key){
+        b.key=key;
+        const c=canvas.getContext('2d');
+        c.fillStyle='white';c.fillRect(0,0,768,208);
+        c.fillStyle=item.color;c.fillRect(9,9,750,190);
+        if(item.crest){c.fillStyle='#fff';c.fillRect(16,16,155,176);c.drawImage(item.crest,22,19,144,170);}
+        c.font='bold 109px sans-serif';c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
+        c.fillText(item.name,item.crest?460:384,111,item.crest?540:718);
+        texture.needsUpdate=true;
+      }
+      plate.scale.set(Math.min(.36,.155+item.name.length*.008+(item.crest ? .045 : 0)),.066,1);
+      b.base=.115+(i%3)*.05;b.height=b.base;
+      if(item.pick){
+        plate.raycast=THREE.Mesh.prototype.raycast;
+        this.register(plate,{interactive:true,solid:false,onClick:item.pick});
+      }
+      b.order=item.selected?999:i;
+    }
+    const update=()=>{
+      this.camera.updateMatrixWorld();
+      const occupied=[];
+      for(const b of pool.filter(x=>x.group.visible).sort((a,b)=>b.order-a.order)){
+        const {group,plate,post}=b;
+        group.scale.setScalar(this.walk ? .085 : 1);
+        let h=b.base;
+        // Staffelung auch bei schrägem Blick auf dicht platzierte Schilder.
+        for(let k=0;k<6;k++){
+          const v=group.position.clone();v.y+=h*group.scale.y;
+          const scale=group.scale.y/Math.max(.001,v.distanceTo(this.camera.position));
+          v.project(this.camera);
+          const rect={x:v.x,y:v.y,w:plate.scale.x*scale*this.camera.projectionMatrix.elements[0]/2,h:.038*scale*this.camera.projectionMatrix.elements[5]};
+          if(this.walk||k===5||!occupied.some(r=>Math.abs(r.x-rect.x)<r.w+rect.w&&Math.abs(r.y-rect.y)<r.h+rect.h)){occupied.push(rect);break;}
+          h+=.078;
+        }
+        plate.position.y=h;post.scale.y=h;post.position.y=h/2;
+        plate.lookAt(this.camera.position);
+      }
+    };
+    this.setUpdate(update);update();
   }
   leaveTerrain(){
     if(!this.walk)return;

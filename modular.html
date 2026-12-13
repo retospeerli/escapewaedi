@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#10171d">
-  <title>Geografie-Escape-Room V1.09</title>
+  <title>Geografie-Escape-Room V1.13</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; --ink:#e8f2f4; --muted:#a6bac1; --accent:#84e6d3; }
     * { box-sizing:border-box; }
@@ -119,6 +119,7 @@
 .tour .area[aria-pressed=true],.tour .mix[aria-pressed=true]{color:#84e6d3;border-color:#84e6d3}
 .wallMap{position:fixed;top:0;left:0;width:1280px;height:720px;transform-origin:0 0;z-index:1;pointer-events:none;background:#102935}
 .wallMap[hidden],.wallMap header{display:none}
+.wallMap[data-screen="panorama"]:not(.focus){width:960px;height:480px}
 .wallMap iframe{display:block;border:0;width:100%;height:100%;min-height:0;background:#e8efed}
 .wallMap.focus{display:grid;grid-template-rows:auto minmax(0,1fr);width:96vw;height:94dvh;left:2vw;top:3dvh;transform:none!important;pointer-events:auto;z-index:100;box-shadow:0 0 0 100vmax #02101de0;border-radius:12px;overflow:hidden}
 .wallMap.focus header{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px;color:white}
@@ -126,6 +127,19 @@
 .wallMap a{color:#bcf9ea;font-size:14px}
 .wallMap button{width:auto;padding:8px 12px;margin:0}
 .wallMap .variant{background:#264752;color:white}
+
+.quiz .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.quiz .steps button{margin:0;padding:5px 0;background:#273f50;color:white;border:2px solid transparent}
+.quiz .steps .set,.quiz .steps .hit{background:#127462}
+.quiz .steps .miss{background:#973c34}
+.quiz .steps .chosen{border-color:#ffd766}
+.quiz h2{font-size:1.23rem;margin:8px 0}
+.quiz .notice,.quiz .clue{font-size:.9rem;margin:6px 0;padding:5px}
+.quiz .crest,.crestHUD{width:76px;height:89px;object-fit:contain;background:white;border:3px solid white;border-radius:6px}
+.crestHUD{position:fixed;left:16px;top:15%;z-index:5;pointer-events:none}
+.quiz .crest[hidden],.crestHUD[hidden]{display:none}
+.quiz .sheet canvas{width:min(100%,calc((94dvh - 32px)*.684));max-height:100%}
+.quiz.north .sheet canvas{aspect-ratio:1200 / 2065;width:min(100%,calc((94dvh - 32px)*.581));height:auto}
 </style>
   <!-- Feste Three.js-Version; die Ego-Steuerung ist in engine.js implementiert. -->
   <script type="importmap">
@@ -136,7 +150,7 @@
   </script>
 </head>
 <body>
-  <small style="position:fixed;bottom:6px;left:12px;color:white;text-shadow:0 1px 4px black;z-index:8;pointer-events:none">Wädenswil · Karten © swisstopo · K Wandkarte · M Karte · H Ansicht · Enter prüfen</small>
+  <small style="position:fixed;bottom:6px;left:12px;color:white;text-shadow:0 1px 4px black;z-index:8;pointer-events:none">Wädenswil · Karten © swisstopo · K Wandkarte · P Panorama · M Karte · H Ansicht · Enter weiter</small>
   <main id="viewport" aria-label="Interaktives 3D-Geografie-Labor"></main>
   <div id="crosshair" aria-hidden="true" hidden>
     <svg class="aim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 3v5m0 8v5M3 12h5m8 0h5"/><circle cx="12" cy="12" r=".7" fill="currentColor" stroke="none"/></svg>
@@ -154,7 +168,7 @@
 
   <section class="overlay" id="start" aria-labelledby="startTitle">
     <div class="panel start-panel">
-      <div class="tag">V1.09 · Wädenswil · Tutorial + 3 Labore</div>
+      <div class="tag">V1.13 · Wädenswil · Tutorial + 5 Labore</div>
       <h1 id="startTitle">Geografie-<br>Escape-Room</h1>
       <p class="muted">Erkunde das Relief von Wädenswil. Mit M öffnest du die grosse Karte. Im Quiz kannst du direkt darauf klicken. Löse zuerst das Tutorial. Finde Gewässer, Siedlungen und Verkehrswege. Ab 60 % der Punkte öffnet sich die Tür.</p>
       <div id="preview" hidden>
@@ -190,7 +204,7 @@
       <div class="tag" id="instructionLevel"></div>
       <h2 id="instructionTitle">Dein Forschungsauftrag</h2>
       <p id="instructionIntro">Beobachte genau, stelle Vermutungen auf und überprüfe sie durch eigene Experimente.</p>
-      <p class="muted">K Wandkarte rechts neben der Tür · M Karte · T Gelände · H Ansicht · G Nur Wädenswil · Klicke aufs Relief, um dein Schild zu setzen.</p>
+      <p class="muted">K Wandkarte links · P Panorama rechts · M Karte · T Gelände · H Ansicht · G Nur Wädenswil · Klicke aufs Relief, um dein Schild zu setzen.</p>
       <ul>
         <li><strong>Maus:</strong> Umsehen und mit dem Fadenkreuz zielen.</li>
         <li><strong>Pfeiltasten / WASD:</strong> Vorwärts, rückwärts und seitwärts gehen.</li>
@@ -253,7 +267,7 @@
       const status=$('previewStatus');
       try {
         const [T,{loadRelief},{OrbitControls}]=await Promise.all([
-          import('three'),import('./relief-loader.js?v=109'),import('three/addons/controls/OrbitControls.js')
+          import('three'),import('./relief-loader.js?v=113'),import('three/addons/controls/OrbitControls.js')
         ]);
         const picker=$('modelFile'), dialog=$('viewer');
         let renderer, controls, relief, revision=0;
@@ -308,9 +322,9 @@
       // Startsequenz (wichtig für Pointer Lock und Audio nach einem Benutzerklick).
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
-        import('./crypto.js?v=109'), import('./engine.js?v=109'),
-        import('./level0.js?v=109'), import('./level1.js?v=109'), import('./level2.js?v=109'),
-        import('./level3.js?v=109')
+        import('./crypto.js?v=113'), import('./engine.js?v=113'),
+        import('./level0.js?v=113'), import('./level1.js?v=113'), import('./level2.js?v=113'),
+        import('./level3.js?v=113'),import('./level4.js?v=113'),import('./level5.js?v=113')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {

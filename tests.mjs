@@ -5,7 +5,7 @@ import {codeForLevel,levelFromCode} from './crypto.js';
 const read=name=>JSON.parse(fs.readFileSync(new URL('./assets/maps/'+name+'.geojson',import.meta.url)));
 const line={type:'MultiLineString',coordinates:[[[0,0],[1000,0]],[[0,800],[300,800]]]};
 assert.equal(score([300,0],line).points,100);
-assert.equal(score([300,250],line).points,50);
+assert.equal(score([300,260],line).points,50);
 assert.equal(score([300,800],line).points,100);
 assert.equal(score([1500,0],line).points,0);
 assert.equal(score([6000,0],line).points,0);
@@ -35,5 +35,19 @@ for(const [name,pos] of [['Wädenswil',[2693002,1231740]],['Hütten',[2692829,12
  assert.equal(score([2694090,1233420],target).points,0);
 }
 for(const f of read('verkehr').features)assert(['Autobahn','6m Strasse','8m Strasse','10m Strasse'].includes(f.properties.objektart));
-for(let i=1;i<=3;i++)assert.equal(levelFromCode(codeForLevel(i,'MUSTER'),'MUSTER'),i);
+for(let i=1;i<=5;i++)assert.equal(levelFromCode(codeForLevel(i,'MUSTER'),'MUSTER'),i);
 console.log('LV95, Geometrien, Schwellenwerte, Kartendaten und Vigenère geprüft.');
+
+assert.equal(score([250,19.99],line).points,100);
+assert.ok(score([250,20],line).points<100);
+assert.equal(score([250,200],line,500,200).points,100);
+for(const [theme,count] of [[1,13],[3,15],[4,11],[5,10]]){
+ const a=JSON.parse(fs.readFileSync(new URL('./assets/maps/quiz'+theme+'.json',import.meta.url)));
+ assert.equal(a.length,count);assert.equal(new Set(a.map(t=>t.name)).size,count);
+ for(const t of a){
+   let p=t.anchor??t.geometry.coordinates;
+   while(Array.isArray(p[0]))p=p[0];
+   assert.equal(score(p,t.geometry).points,100,t.name);
+ }
+}
+console.log('20-m-Grenze, Ortsradien und alle 49 Geometrien geprüft.');

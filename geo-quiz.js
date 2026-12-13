@@ -52,8 +52,10 @@ export function nearest(p,g){
   if(!Number.isFinite(best.distance))throw Error('Keine gültige Zielgeometrie');
   return best;
 }
-export function score(pin,target,tolerance=500){
-  if(!(tolerance>0&&Number.isFinite(tolerance)))throw RangeError('Toleranz muss positiv sein');
+export function score(pin,target,tolerance=500,radius=0){
+  if(!(tolerance>20&&Number.isFinite(tolerance)&&radius>=0))throw RangeError('Ungültige Toleranz');
   const hit=nearest(pin,target);
-  return {...hit,points:100*Math.max(0,1-hit.distance/tolerance)};
+  const distance=Math.max(0,hit.distance-radius);
+  const points=distance<20?100:Math.min(99.9,Math.max(0,100*(tolerance-distance)/(tolerance-20)));
+  return {...hit,distance,points};
 }

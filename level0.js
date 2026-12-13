@@ -1,6 +1,6 @@
-import { buildMapRoom } from './projector-engine.js?v=109';
+import { buildMapRoom } from './projector-engine.js?v=113';
 
-export const INSTRUCTIONS='Klicke auf die zehn Tasten am Tisch. Gewässer und Schummerung bleiben immer an. Drücke die Tasten 1 bis 9 und 0 in beliebiger Reihenfolge oder öffne mit M die Kartenliste. Jede Ebene zählt einmal. Beantworte am Schluss die Frage zum grössten See.';
+export const INSTRUCTIONS='Klicke auf die zehn Tasten am Tisch. Die Schummerung bleibt an. Taste 3 schaltet die Gewässer ein und aus. Drücke die Tasten 1 bis 9 und 0 in beliebiger Reihenfolge oder öffne mit M die Kartenliste. Jede Ebene zählt einmal. Beantworte am Schluss die Frage zum grössten See.';
 export const PLACEHOLDER=false;
 const layers=[
   [1,'Luftbild','Suche die Halbinsel Au am Zürichsee.'],
@@ -56,7 +56,7 @@ function tutorial(engine,projector,openDoor){
   }
   function select(id){
     if(!combine)projector.active.clear();
-    if(id===0||id===3)projector.active.add(id);
+    if(id===0)projector.active.add(id);
     else if(combine&&projector.active.has(id))projector.active.delete(id);
     else{
       if(id===1||id===2)projector.active.delete(3-id);
@@ -102,7 +102,7 @@ function tutorial(engine,projector,openDoor){
   };
 }
 export function buildLevel(engine){
-  buildMapRoom(engine,{title:'Orientierung',task:INSTRUCTIONS,layers:[0,3],isQuiz:false,code:'ZUERICHSEE',
-    layout:'./assets/maps/layout.csv?v=109',sources:['./assets/reliefs/waedenswil.stl','./assets/reliefs/waedi-v102.json','./assets/reliefs/relief-heightmap.json'],
+  buildMapRoom(engine,{title:'Orientierung',task:INSTRUCTIONS,layers:[0],isQuiz:false,code:'ZUERICHSEE',
+    layout:'./assets/maps/layout.csv?v=113',sources:['./assets/reliefs/waedenswil.stl','./assets/reliefs/waedi-v102.json','./assets/reliefs/relief-heightmap.json'],
     tutorial});
 }

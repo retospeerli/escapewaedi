@@ -1,9 +1,9 @@
 // Geografie-Escape-Room – Zugangssystem (ES-Modul).
 // Achtung: Clientseitige Spielcodes, keine echte Authentifizierung.
 export const LEVEL_WORDS = Object.freeze({
-  1:'MERIDIAN', 2:'AEQUATOR', 3:'KARTOGRAFIE'
+  1:'MERIDIAN', 2:'WALDRAND', 3:'AEQUATOR', 4:'KARTOGRAFIE', 5:'GEMEINDEN'
 });
-export const LEVEL_COUNT = 3;
+export const LEVEL_COUNT = 5;
 
 export function normalizeName(value) {
   return String(value ?? '').normalize('NFC')
