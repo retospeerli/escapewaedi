@@ -1,5 +1,5 @@
 import {buildMapRoom} from './projector-engine.js?v=113';
-export const INSTRUCTIONS='Setze die Namen der sechs Landnachbarn und der vier Orte am Nordufer. Ordne danach die Wappen den vorgesteckten Schildern zu. Links stehen die Pflichtschilder, rechts drei freiwillige Joker. Beschrifte Joker mit einem neuen Namen. Schreibweise zählt. Du brauchst 60 %.';
+export const INSTRUCTIONS='Setze die zehn Gemeindenamen. Ab 60 % startest du mit dem Buzzer die Wappenrunde. Ordne dort mindestens sechs von zehn Wappen richtig zu. Links findest du die Tafeln, rechts drei freiwillige Joker für neue, richtig geschriebene Namen.';
 export const PLACEHOLDER=false;
 export function buildLevel(engine){
   buildMapRoom(engine,{

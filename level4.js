@@ -1,5 +1,5 @@
 import {buildMapRoom} from './projector-engine.js?v=113';
-export const INSTRUCTIONS='Setze alle 11 Schilder auf die gesuchten Strassen und Bahnlinien. Links stehen die Pflichtschilder, rechts drei freiwillige Joker. Beschrifte Joker mit einem neuen Namen. Schreibweise zählt. Du brauchst 60 %.';
+export const INSTRUCTIONS='Ordne die elf Tafeln den Strassen und Bahnlinien zu. Links findest du die Tafeln, rechts drei freiwillige Joker für neue, richtig geschriebene Namen. Ab 60 % öffnet sich die Tür.';
 export const PLACEHOLDER=false;
 export function buildLevel(engine){
   buildMapRoom(engine,{

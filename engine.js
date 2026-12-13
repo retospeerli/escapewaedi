@@ -456,7 +456,7 @@ export class LabEngine {
     this.camera.updateMatrixWorld(true);
   }
   resetRoom() {
-    this.stop(); this.resetView(); this.door.rotation.y=0; this.doorOpen=false;
+    this.stop(); this.resetView();this.roundFeedback=''; this.door.rotation.y=0; this.doorOpen=false;
     this.lockMaterial.color.setHex(0x9a1818);this.lockMaterial.emissive.setHex(0xff2020);
     this.levelNumber=null;
     this.roomStatus.draw('BEREIT');this.sign.draw('GEOGRAFIE-LABOR');
@@ -743,6 +743,9 @@ export class LabEngine {
   }
   // First-person camera: horizontal movement, no flying and no walking through the table.
   get locked() { return document.pointerLockElement===this.canvas; }
+  get keyboardExit(){
+    return this.state==='escaping'&&!this.dialogOpen&&!this.terrain?.map?.isConnected;
+  }
   get canMove() { return (this.state==='playing'||this.state==='escaping')&&!this.dialogOpen; }
   withinReach(obj) { return !!obj&&this.bounds(obj).distanceToPoint(this.camera.position)<=this.interactionReach+1e-6; }
   isRotating(obj) { return this.rotations.has(obj)||this.rotations.has(this.objects.get(obj)?.rotationTarget); }
@@ -980,6 +983,14 @@ export class LabEngine {
       if(!this.canMove)return;
       e.preventDefault();this.audio.unlock();
       if(!this.locked){if(e.button===0)this.captureMouse();return;}
+      if(this.state==='escaping'&&this.roundFeedback){
+        if(e.button===0&&!this.terrain?.map?.isConnected){
+          const target=this.pick();
+          if(target&&this.terrain?.boards?.some(b=>b?.group.visible&&b.plate===target))
+            this.objects.get(target).onClick();
+        }
+        return;
+      }
       if(this.state!=='playing'||this.ride)return;
       if(e.button===0&&!this.held&&this.rideTargets.size){const hit=this.aimTarget();if(hit?.ride){this.enterRide(hit);this.updateCrosshair();return;}}
       if(this.terrain?.map?.isConnected){this.terrain.map.remove();this.terrain.onMode(!!this.walk);return;}
@@ -1039,7 +1050,7 @@ export class LabEngine {
     window.addEventListener('keydown',e=>{
       if(this.walk&&!this.dialogOpen&&['Space','KeyR','Escape'].includes(e.code)){e.preventDefault();this.leaveTerrain(e.code);return;}
       if(this.ride&&(e.code==='Space'||e.code==='Escape'||e.key==='Escape')){e.preventDefault();if(!e.repeat)this.leaveRide();return;}
-      if(!this.canMove||!this.locked)return;
+      if(!this.canMove||(!this.locked&&!this.keyboardExit))return;
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
         e.preventDefault();this.keys.add(e.code);return;
       }
@@ -1063,7 +1074,7 @@ export class LabEngine {
     if(!this.crosshair||!this.locked)return;
     if(this.ride){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint();return;}
     if(this.walk){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint('Leertaste = abspringen');return;}
-    const hit=this.state==='playing'&&!this.held?this.aimTarget():null;
+    const hit=(this.state==='playing'||this.roundFeedback&&this.state==='escaping')&&!this.held?this.aimTarget():null;
     const distant=!!hit&&(hit.ride?!this.rideReach(hit):(hit.distance>this.interactionReach||!this.withinReach(hit.object)));
     this.crosshair.classList.toggle('hand',!!hit&&!distant);
     this.crosshair.classList.toggle('holding',this.state==='playing'&&!!this.held);
@@ -1336,7 +1347,7 @@ export class LabEngine {
     this.state='idle';this.dialogOpen=false;this.cancelPointer();this.releaseMouse();this.falling.clear();this.rotations.clear();
     this.transitionAt=0;
   }
-  completeLevel() {
+  completeLevel(feedback="") {
     if(this.state!=='playing')return false;
     const now=performance.now();
     // Rätsel gelöst: Tür öffnen, Spieler bleibt in Kontrolle.
@@ -1344,8 +1355,9 @@ export class LabEngine {
     if(this.held&&!this.isRotating(this.held)){const obj=this.held;this.held=null;this.falling.set(obj,{velocity:0,o:this.objects.get(obj)});}
     this.select(null);this.crosshair?.classList.remove('hand','holding','distant');this.setReachHint();
     this.lockMaterial.color.setHex(0x16b96a);this.lockMaterial.emissive.setHex(0x1dff87);
-    this.audio.play('unlock');this.transitionAt=now;
-    this.setTask('exit','Die Tür öffnet sich. Gehe selbst durch den Türrahmen.');this.syncHUD();return true;
+    this.transitionAt=now;this.audio.play('unlock');
+    this.roundFeedback=feedback;
+    this.setTask('exit',feedback||'Die Tür öffnet sich. Gehe selbst durch den Türrahmen.');this.syncHUD();return true;
   }
   beginExit() {
     if(this.state!=='escaping'||!this.doorOpen)return;
@@ -1356,7 +1368,7 @@ export class LabEngine {
   frame(now) {
     const elapsed=Math.max(0,(now-this.lastFrame)/1000);
     const dt=clamp(elapsed,0,.05);this.lastFrame=now;
-    if(this.canMove&&this.locked&&!this.terrain?.map?.isConnected){if(this.walk)this.followGround(dt);else if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}
+    if(this.canMove&&(this.locked||this.keyboardExit)&&!this.terrain?.map?.isConnected){if(this.walk)this.followGround(dt);else if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}
     if(this.state==='playing'||this.state==='escaping')this.updateRotations(elapsed);
     if(this.state==='playing'){
       if(this.locked&&!this.dialogOpen){this.moveHeld();this.updateCrosshair();}
@@ -1367,10 +1379,11 @@ export class LabEngine {
       this.levelUpdate?.(dt,this);this.terrain?.tutorialTick?.(now);
     }
     if(this.state==='escaping'){
+      if(this.roundFeedback)this.levelUpdate?.(dt,this);
       const t=clamp((now-this.transitionAt)/1150,0,1),smooth=t*t*(3-2*t);
       // Öffnet vom Spieler weg in den echten Durchgang.
       this.door.rotation.y=Math.PI/2*smooth;
-      if(t===1&&!this.doorOpen){this.doorOpen=true;this.setTask('exit','Gehe durch die offene Tür.');}
+      if(t===1&&!this.doorOpen){this.doorOpen=true;this.setTask('exit',this.roundFeedback||'Gehe durch die offene Tür.');}
       this.updateCrosshair();
     }
     if(this.state==='transitioning'&&now-this.transitionAt>=FADE_MS){this.state='won';this.onWin();}

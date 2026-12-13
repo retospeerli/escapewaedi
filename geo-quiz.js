@@ -111,3 +111,17 @@ export function feedbackStyle(result){
   const light=.2126*linear[0]+.7152*linear[1]+.0722*linear[2];
   return {color,ink:light>.179?'#000000':'#ffffff'};
 }
+
+// DBK: Die ungerundete Punktzahl entscheidet über das Bestehen.
+export function evaluateRound(points, count){
+  const max=count*100;
+  if(!Number.isInteger(count)||count<1||!Number.isFinite(points)||points<0||points>max)throw RangeError('Ungültiges Ergebnis');
+  const passed=points>=60*count;
+  const percent=100*points/max;
+  const grade=1+5*points/max;
+  // Direkt unter der Grenze darf die Anzeige nicht auf 60 % oder 4,0 aufrunden.
+  const show=(v,d=1)=>v.toLocaleString('de-CH',{minimumFractionDigits:d,maximumFractionDigits:d});
+  const label=[show(points)+' / '+max+' Punkte',!passed&&percent>=59.95?'< 60 %':show(percent)+' %',
+    !passed&&grade>=3.95?'Note < 4.0':'Note '+show(grade)].join(' · ');
+  return {max,passed,percent,grade,label};
+}

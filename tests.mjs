@@ -88,3 +88,12 @@ for(const [distance,color] of [[0,'#00624c'],[50,'#00624c'],[75,'#9cdb5e'],[100,
 }
 assert.equal(new Set(Array.from({length:101},(_,i)=>feedbackStyle({distance:i+50}).color)).size,101);
 assert.equal(feedbackStyle({distance:1,duplicate:true,points:0}).color,'#b42332');
+import {evaluateRound} from './geo-quiz.js';
+for(const count of [7,8,10,11,13,15,18]){
+ const limit=60*count;
+ assert.equal(evaluateRound(limit,count).grade,4);
+ assert.equal(evaluateRound(limit,count).passed,true);
+ assert.equal(evaluateRound(limit-.001,count).passed,false);
+ assert.equal(evaluateRound(count*100,count).grade,6);
+ assert.equal(evaluateRound(0,count).grade,1);
+}

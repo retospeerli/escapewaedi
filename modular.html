@@ -96,6 +96,9 @@
     @media (max-width:760px) { #taskBanner { top:58px;max-width:calc(100% - 24px); } }
     @media (max-width:620px) { .forms { grid-template-columns:1fr; } }
   #taskText { white-space:pre-line; }
+  .reviewTip{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);z-index:4;
+    background:#10212be8;color:#e1f7f4;font-size:.85rem;padding:7px 13px;border-radius:7px;
+    text-align:center;width:max-content;max-width:90vw;pointer-events:none;user-select:none}
   .atlas{width:min(96vw,1100px);height:94dvh;max-height:none;max-width:none;box-sizing:border-box;padding:14px;border:1px solid #48616a;border-radius:18px;background:#11232d;color:#f1f6f8}
 .atlas[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,32%);gap:18px;align-items:center}
 .atlas::backdrop{background:#06101bea}
@@ -212,16 +215,18 @@
       <div class="tag" id="instructionLevel"></div>
       <h2 id="instructionTitle">Dein Auftrag</h2>
       <p id="instructionIntro">Beobachte genau, stelle Vermutungen auf und überprüfe sie durch eigene Experimente.</p>
+      <div id="tutorialHelp">
       <p class="muted">K Wandkarte links · P Panorama rechts · M Karte · Rechtsklick aufs Relief zum Gehen · Leertaste zurück. Wechsle die Kartenebenen nur am Tischrand.</p>
       <ul>
         <li><strong>Maus:</strong> Umsehen und mit dem Fadenkreuz zielen.</li>
         <li><strong>Pfeiltasten / WASD:</strong> Vorwärts, rückwärts und seitwärts gehen.</li>
         <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">5,00</span> m), klicke eine Tafel an und setze sie auf das Relief. Erneut anklicken zum Versetzen. Q legt die ausgewählte Tafel zurück.</li>
         <li><strong>Ausgang:</strong> Wenn die Tür offen ist, gehe selbst hindurch. Erst dann erhältst du deinen nächsten Code.</li>
-        <li id="checkInfo"><strong>Am Kartentisch</strong> Klicke zum Prüfen auf den roten Buzzer rechts neben dem Tisch. Danach zeigt ein Klick auf eine Tafel ihre Lösung. Drücke den Buzzer erneut, um weiterzuspielen.</li>
+        <li id="checkInfo">Drücke den roten Buzzer einmal. Jede Punktzahl reicht. Klicke dann neben der Tür auf das blinkende Fragezeichen.</li>
         <li><strong>Esc:</strong> Maus freigeben, etwa für «Raum zurücksetzen». Ins Labor klicken, um weiterzuforschen.</li>
       </ul>
       <p class="muted">Notiere nach jedem Labor den neuen Code zusammen mit deinem Spielernamen und der Levelnummer.</p>
+      </div>
       <div class="actions"><button id="go">Los geht’s!</button><button class="secondary home">Zurück</button></div>
     </div>
   </section>
@@ -230,7 +235,7 @@
     <div class="panel">
       <div class="tag" id="successTag"></div>
       <h2 id="successTitle">Die Tür ist offen!</h2>
-      <p id="successText"></p>
+      <p id="successGrade"></p><p id="successText"></p>
       <div id="codeBlock"><output id="nextCode"></output><p id="codeHint" class="muted"></p></div>
       <div class="actions"><button id="next">Nächstes Labor betreten</button><button class="secondary home">Zum Startbildschirm</button></div>
     </div>
@@ -448,9 +453,8 @@
         pendingBlack=fromBlack; player = name; level = number;
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial':`Labor ${level} von ${LEVEL_COUNT}`;
 
-        $('checkInfo').textContent=number===0
-          ?'Drücke den roten Buzzer einmal. Jede Punktzahl reicht. Klicke dann neben der Tür auf das blinkende Fragezeichen.'
-          :'Klicke zum Prüfen auf den roten Buzzer rechts neben dem Tisch. Danach zeigt ein Klick auf eine Tafel ihre Lösung. Drücke den Buzzer erneut, um weiterzuspielen.';
+        $('tutorialHelp').hidden=number!==0;
+        $('instructionTitle').textContent=['Dein Auftrag','Gewässer','Wälder','Orte und Fluren','Verkehrswege','Nachbargemeinden'][number];
         $('reachValue').textContent="5,00";
         $('instructionIntro').textContent=levelModules[number].INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
 
@@ -476,6 +480,8 @@
         const last = level === LEVEL_COUNT;
         $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Testraum abgeschlossen`:level===0?'Tutorial geschafft':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
         $('successTitle').textContent = last ? 'Du hast alle Labore geschafft!' : 'Du hast das Labor verlassen!';
+        $('successGrade').hidden=!engine.roundFeedback;
+        $('successGrade').textContent=engine.roundFeedback?.split('\n')[0]||'';
         $('successText').textContent = last ? 'Du hast den Geografie-Escape-Room gelöst.' : `Dein Zugangscode für Labor ${level + 1}:`;
         $('codeBlock').hidden = last;
         $('nextCode').textContent = last ? '' : codeForLevel(level + 1, player);

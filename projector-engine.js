@@ -1,4 +1,4 @@
-import { mapping, score, feedbackStyle, forestName, jokerScore, duplicateJokers } from './geo-quiz.js?v=113';
+import { mapping, score, evaluateRound, feedbackStyle, forestName, jokerScore, duplicateJokers } from './geo-quiz.js?v=113';
 import { THREE as T, TABLE, box, packedImage } from './engine.js?v=113';
 import { loadRelief } from './relief-loader.js?v=113';
 
@@ -1925,7 +1925,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   const blanks=Array.from({length:tutorial?0:3},(_,i)=>({name:'Joker '+(i+1),blank:true}));
   tasks.push(...blanks);
   const required=tutorial?3:forest?7:base;
-  let count=tasks.length,minimum=required*60;
+  let count=tasks.length,report=null;
   let revealed=false;
   const setBuzzer=quizBuzzer(engine,advance);
   let index=0,hand=-1,placed=Array(count).fill(null),results=null,total=0,done=false,arms=false,queue=[],message='';
@@ -2003,20 +2003,21 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   document.body.append(preview);
   function action(){
     if(tutorial&&results)return 'Zur Tür';
-    if(results)return total<minimum?'Nochmals versuchen':region&&!arms?'Weiter zu den Wappen':'Zur Tür';
+    if(results)return !report.passed?'Nochmals versuchen':region&&!arms?'Wappen starten':'Tür offen';
     if(arms&&!complete())return 'Zuordnen';
     return 'Alle prüfen';
   }
   function status(){
     const t=current(),r=results?.[index];
     const counter=amount()+' / '+required+' Tafeln gesetzt';
-    const scoreText=total.toLocaleString('de-CH',{maximumFractionDigits:1})+' Punkte';
+    const scoreText=report?.label??'';
     const heading=tutorial?instruction():results?scoreText:
       arms?amount()+' / '+required+' Wappen gesetzt':
       hand>=0?'Setze die Tafel auf das Relief.':
       complete()&&!forest?'Drücke den roten Buzzer.':
-      forest?amount()+' Tafeln gesetzt':counter;
-    const clue='Klicke eine Tafel an, um die Lösung auf dem Relief zu sehen.';
+      forest?amount()+' Tafeln gesetzt'+(complete()?' · Buzzer bereit':' / mindestens 7'):counter;
+    const clue=tutorial?'':!report?.passed?'Neuer Versuch am Buzzer.':
+      region&&!arms?'Bestanden · Starte die Wappenrunde am Buzzer.':'Tür offen · Geh zum Ausgang.';
     if(tutorial)lastInstruction=heading;
     const info=tutorial?(results?heading:message||heading):results?scoreText+'\n'+clue:message||heading;
     setBuzzer(action());
@@ -2227,22 +2228,38 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     const point=world([w+x/1200*(e-w),n-y/1754*(n-s)]);
     if(point)engine.placePin({point});
   };
+  // Der Hinweis hat keinen Einfluss auf Tür, Maussteuerung oder Auswertung.
+  const tip=document.createElement('div');
+  tip.className='reviewTip';tip.hidden=true;
+  tip.textContent='Optional: Tafel anklicken, um die Lösung zu sehen.';
+  document.body.append(tip);
+  let tipTimer;
+  function hideTip(){
+    tip.hidden=true;
+    clearTimeout(tipTimer);
+    window.removeEventListener('mousedown',hideTip,true);
+    window.removeEventListener('keydown',hideTip,true);
+  }
+  function showTip(){
+    hideTip();tip.hidden=false;
+    window.addEventListener('mousedown',hideTip,true);
+    window.addEventListener('keydown',hideTip,true);
+    tipTimer=setTimeout(hideTip,3000);
+  }
   function advance(){
     if(done||(tutorial&&results))return;
     if(tutorial&&!complete()){message='';status();return;}
     if(hand>=0){message='Setze die Tafel oder lege sie mit Q zurück.';status();return;}
     revealed=false;
-    if(results&&total>=minimum&&(!region||arms)){
-      done=true;preview.hidden=true;closeAtlas(false);engine.leaveTerrain();engine.completeLevel();return;
-    }
     if(results){
-      if(total>=minimum){
+      if(report.passed){
+        if(!region||arms)return;
         arms=true;tasks.length=count=base;queue=[...fixed];
         steps.splice(base).forEach(b=>b.remove());
         for(let i=count-1;i;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]];}
         projector.localOnly=false;projector.updateArea();
       }
-      index=0;hand=-1;placed=Array(count).fill(null);results=null;minimum=required*60;
+      index=0;hand=-1;placed=Array(count).fill(null);results=null;report=null;
       blanks.forEach((t,i)=>t.name='Joker '+(i+1));message='';refresh();return;
     }
     if(!complete()){
@@ -2255,15 +2272,20 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     results=placed.map((v,i)=>!v?null:arms?{points:tasks[v.slot]===queue[i]?100:0}:
       tasks[i].blank?jokerScore(v.p,answers[i].name,catalog,duplicates.has(i)):
       {...score(v.p,tasks[i].geometry,config.tolerance,tasks[i].radius||0),target:tasks[i]});
-    minimum=tutorial?0:forest?700:60*results.filter(Boolean).length;
     total=results.reduce((sum,r)=>sum+(r?.points||0),0);
+    if(!tutorial)report=evaluateRound(total,results.filter(Boolean).length);
     index=results.findIndex(r=>r&&r.points<100);if(index<0)index=results.findIndex(Boolean);
-    question?.show();engine.leaveTerrain();refresh();
+    question?.show();engine.leaveTerrain();
+    if(report?.passed&&(!region||arms)){
+      engine.completeLevel(report.label+'\nTür offen · Geh zum Ausgang.');
+    }
+    refresh();
+    if(!tutorial)showTip();
   }
   dlg.oncancel=ev=>{ev.preventDefault();closeAtlas();};
   ui('.back').onclick=()=>closeAtlas();
   const controls={select,locked,seen,mapOpen:()=>dlg.open,
-    dispose(){map.onclick=null;dlg.close();dlg.remove();preview.remove();badge.remove();editor.close();editor.remove();},
+    dispose(){hideTip();tip.remove();map.onclick=null;dlg.close();dlg.remove();preview.remove();badge.remove();editor.close();editor.remove();},
     click(){
   
       if(results||done)return;
@@ -2303,7 +2325,7 @@ export function buildMapRoom(engine,config){
   const hint=s=>engine.setTask(isQuiz?'lab':1,s);
   hint('Kartentisch wird vorbereitet …');
   const keys=e=>{
-    if(engine.dialogOpen)return;
+    if(engine.dialogOpen||!engine.canMove)return;
     if(!isQuiz){tour?.key(e);return;}
     if(quiz?.mapOpen()&&['KeyQ','KeyM'].includes(e.code)){
       e.preventDefault();if(!e.repeat)quiz.key(e.code);return;

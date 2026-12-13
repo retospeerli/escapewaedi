@@ -1,5 +1,5 @@
 import {buildMapRoom} from './projector-engine.js?v=113';
-export const INSTRUCTIONS='Wähle aus 15 Waldtafeln links und drei freiwilligen Jokern rechts. Beschrifte Joker mit einem neuen Waldnamen. Schreibweise zählt. Sammle 700 Punkte. Sieben Volltreffer reichen, Teilpunkte aus weiteren Wäldern zählen mit. Schild zum Versetzen anklicken.';
+export const INSTRUCTIONS='Wähle mindestens sieben Waldtafeln und setze sie in die passenden Waldstücke. Links findest du die Tafeln, rechts drei freiwillige Joker für neue, richtig geschriebene Namen. Ab 60 % öffnet sich die Tür.';
 export const PLACEHOLDER=false;
 export function buildLevel(engine){
   buildMapRoom(engine,{
