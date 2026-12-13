@@ -1,0 +1,43 @@
+{
+  "schema": "grossrelief-projektor-github-pages-v4",
+  "mode": "layout+images",
+  "layout_name": "Beispiel-layout.csv",
+  "layout_signature": "2688195.741:1223420.776:2696260.006:1235210.135:400.000:584.769:cw90",
+  "bbox_lv95": [
+    2688195.741,
+    1223420.776,
+    2696260.006,
+    1235210.135
+  ],
+  "model_width_mm": 400,
+  "model_depth_mm": 584.769,
+  "uploaded_images": [],
+  "layers": [
+    "luftbild"
+  ],
+  "water_detail": "wichtig",
+  "map_mode": "heute",
+  "historical_year": 1900,
+  "waedenswil_only": true,
+  "terrain_enabled": true,
+  "projector_height_cm": 105,
+  "projector_orientation": "landscape_cw_90",
+  "projection_corners_normalized": [
+    {
+      "x": 0.1612267310368824,
+      "y": 0.030000000000000027
+    },
+    {
+      "x": 0.8387732689631175,
+      "y": 0.030000000000000027
+    },
+    {
+      "x": 0.8387732689631175,
+      "y": 0.97
+    },
+    {
+      "x": 0.1612267310368824,
+      "y": 0.97
+    }
+  ]
+}
