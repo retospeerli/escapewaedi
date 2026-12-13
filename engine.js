@@ -746,7 +746,7 @@ export class LabEngine {
   get canMove() { return (this.state==='playing'||this.state==='escaping')&&!this.dialogOpen; }
   withinReach(obj) { return !!obj&&this.bounds(obj).distanceToPoint(this.camera.position)<=this.interactionReach+1e-6; }
   isRotating(obj) { return this.rotations.has(obj)||this.rotations.has(this.objects.get(obj)?.rotationTarget); }
-  setReachHint(text='') { if(this.reachHint){this.reachHint.textContent=text;this.reachHint.hidden=!text;} }
+  setReachHint(text='') { if(this.reachHint&&this.reachHint.textContent!==text){this.reachHint.textContent=text;this.reachHint.hidden=!text;} }
   syncHUD() {
     const playing=this.canMove;
     this.updateSelection();
@@ -876,7 +876,7 @@ export class LabEngine {
       hit=this.groundHit(root.localToWorld(p),v(0,-1,0));
     }
     if(!hit||hit.point.y<=this.terrain.relief.root.position.y+.00001)
-      return this.setTask('lab','Ziele auf das Gelände unter dir. Mit R kehrst du zurück.');
+      return;
     this.terrain.onPin(hit.point.clone());
   }
   showBoards(items){
@@ -1061,15 +1061,14 @@ export class LabEngine {
   updateCrosshair() {
     if(!this.crosshair||!this.locked)return;
     if(this.ride){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint();return;}
-    if(this.walk){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint();return;}
+    if(this.walk){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint('Leertaste = abspringen');return;}
     const hit=this.state==='playing'&&!this.held?this.aimTarget():null;
     const distant=!!hit&&(hit.ride?!this.rideReach(hit):(hit.distance>this.interactionReach||!this.withinReach(hit.object)));
     this.crosshair.classList.toggle('hand',!!hit&&!distant);
     this.crosshair.classList.toggle('holding',this.state==='playing'&&!!this.held);
     this.crosshair.classList.toggle('distant',distant);
-    const options=!distant&&hit&&!hit.ride?this.objects.get(hit.object):null;
-    const notice=options?.lockedHint?.()||options?.hoverHint||'';
-    this.setReachHint(distant?'Zu weit entfernt – geh näher heran':notice|| (hit?.ride?`${hit.ride.name} · Linksklick zum Mitfahren`:''));
+    const near=this.state==='playing'&&this.terrain&&this.mainTableBounds().distanceToPoint(this.camera.position)<2.5;
+    this.setReachHint(near?'Rechtsklick = aufspringen':'');
   }
   bounds(obj) {
     obj.updateWorldMatrix(true,true);

@@ -47,13 +47,13 @@
     #numberPad button { background:#31434f; color:var(--ink); font-size:1.25rem; padding:12px; }
     #doorCode.numeric { text-align:center; font: bold 2rem monospace; letter-spacing:.35em; }
     #doorCode.longPin { font-size:clamp(1.15rem,4.5vw,1.75rem); letter-spacing:.10em; }
-    #taskBanner { position:fixed; z-index:3; top:16px; left:50%; transform:translateX(-50%); width:min(640px,calc(100% - 360px)); padding:12px 18px; background:#101e27e8; border:1px solid #87b2b9; border-radius:10px; box-shadow:0 8px 26px #0005; text-align:center; pointer-events:none; }
-    #taskStep { display:block; font-size:.7rem; color:var(--accent); font-weight:750; letter-spacing:.12em; margin-bottom:5px; }
+    #taskBanner { position:fixed; z-index:3; top:16px; left:50%; transform:translateX(-50%); width:max-content;max-width:calc(100% - 315px); padding:7px 15px; background:#101e27e8; border:1px solid #87b2b9; border-radius:10px; box-shadow:0 8px 26px #0005; text-align:center; pointer-events:none; }
+    #taskStep { display:none; font-size:.7rem; color:var(--accent); font-weight:750; letter-spacing:.12em; margin-bottom:5px; }
     #taskText { margin:0; line-height:1.35; font-size:clamp(.85rem,2vw,1.12rem); font-weight:600; }
     #rotationHint { position:fixed; z-index:3; bottom:16px; left:16px; padding:9px 12px; border-radius:8px; border:1px solid #72898d75; background:#10212bd9; color:#d8e8eb; font-size:.78rem; line-height:1.65; pointer-events:none; }
     #rotationHint kbd { color:var(--accent); font-weight:bold; }
     #crosshair.distant { color:#979fa3; opacity:.65; }
-    #reachHint { position:fixed; z-index:3; top:calc(50% + 23px); left:50%; transform:translateX(-50%); color:#e0e3e5; background:#12191fbb; padding:5px 10px; border-radius:5px; font-size:.78rem; white-space:nowrap; pointer-events:none; }
+    #reachHint { position:fixed; z-index:3; bottom:18px; left:50%; transform:translateX(-50%); color:#e0e3e5; background:#12191fbb; padding:5px 10px; border-radius:5px; font-size:.78rem; white-space:nowrap; pointer-events:none; }
     #blackout { position:fixed; inset:0; z-index:8; background:#000; opacity:0; pointer-events:none; transition:opacity 1s ease-in-out; }
     #blackout.black { opacity:1; }
     #success { background:#000; backdrop-filter:none; }
@@ -93,7 +93,7 @@
     .quizFeedback { white-space:pre-line; color:#bfe2dc; line-height:1.5; }
     #quizReward { text-align:center; font:bold 2rem monospace; color:var(--accent); }
 
-    @media (max-width:760px) { #taskBanner { top:58px; width:calc(100% - 24px); } }
+    @media (max-width:760px) { #taskBanner { top:58px;max-width:calc(100% - 24px); } }
     @media (max-width:620px) { .forms { grid-template-columns:1fr; } }
   #taskText { white-space:pre-line; }
   .atlas{width:min(96vw,1100px);height:94dvh;max-height:none;max-width:none;box-sizing:border-box;padding:14px;border:1px solid #48616a;border-radius:18px;background:#11232d;color:#f1f6f8}
@@ -158,7 +158,7 @@
   </script>
 </head>
 <body>
-  <small style="position:fixed;bottom:6px;left:12px;color:white;text-shadow:0 1px 4px black;z-index:8;pointer-events:none">Wädenswil · Karten © swisstopo · K Wandkarte · P Panorama · M Karte · Rechtsklick aufs Relief · Leertaste zurück</small>
+  <small style="position:fixed;bottom:6px;left:12px;color:white;text-shadow:0 1px 4px black;z-index:8;pointer-events:none">Karten © swisstopo</small>
   <main id="viewport" aria-label="Interaktives 3D-Geografie-Labor"></main>
   <div id="crosshair" aria-hidden="true" hidden>
     <svg class="aim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 3v5m0 8v5M3 12h5m8 0h5"/><circle cx="12" cy="12" r=".7" fill="currentColor" stroke="none"/></svg>
@@ -169,7 +169,7 @@
   <aside id="rideBanner" role="status" aria-live="polite" hidden></aside>
   <div id="blackout" aria-hidden="true"></div>
   <div id="captureHint" hidden>Ins Labor klicken, um die Maussteuerung zu aktivieren.</div>
-  <aside id="taskBanner" role="status" aria-live="polite" hidden><span id="taskStep"></span><p id="taskText"></p></aside>
+  <aside id="taskBanner" role="status" aria-live="polite" hidden><p id="taskText"></p></aside>
   <aside id="rotationHint" hidden><strong>Objekt drehen · 90°</strong><br><kbd>Q / E</kbd> &nbsp; links / rechts (Y)<br><kbd>R / F</kbd> &nbsp; vorne / hinten (X)<br><span id="rotationZ"><kbd>T / G</kbd> &nbsp; seitlich links / rechts (Z)</span></aside>
   <button id="reset" type="button" hidden title="Gegenstände und Versuchsanordnung zurücksetzen">↻ Raum zurücksetzen</button>
 
@@ -210,7 +210,7 @@
   <section class="overlay" id="instructions" role="dialog" aria-modal="true" aria-labelledby="instructionTitle" hidden>
     <div class="panel">
       <div class="tag" id="instructionLevel"></div>
-      <h2 id="instructionTitle">Dein Forschungsauftrag</h2>
+      <h2 id="instructionTitle">Dein Auftrag</h2>
       <p id="instructionIntro">Beobachte genau, stelle Vermutungen auf und überprüfe sie durch eigene Experimente.</p>
       <p class="muted">K Wandkarte links · P Panorama rechts · M Karte · Rechtsklick aufs Relief zum Gehen · Leertaste zurück. Wechsle die Kartenebenen nur am Tischrand.</p>
       <ul>
@@ -218,7 +218,7 @@
         <li><strong>Pfeiltasten / WASD:</strong> Vorwärts, rückwärts und seitwärts gehen.</li>
         <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">5,00</span> m), klicke eine Tafel an und setze sie auf das Relief. Erneut anklicken zum Versetzen. Q legt die ausgewählte Tafel zurück.</li>
         <li><strong>Ausgang:</strong> Wenn die Tür offen ist, gehe selbst hindurch. Erst dann erhältst du deinen nächsten Code.</li>
-        <li><strong>Am Kartentisch</strong> Probiere alle zehn Schalter am Tisch aus. Setze im Tutorial drei Tafeln richtig und beantworte die Türfrage. Im Quiz erscheinen die Lösungen erst nach der Abgabe.</li>
+        <li><strong>Am Kartentisch</strong> Klicke zum Prüfen auf den roten Buzzer rechts neben dem Tisch. Danach zeigt ein Klick auf eine Tafel ihre Lösung. Drücke den Buzzer erneut, um weiterzuspielen.</li>
         <li><strong>Esc:</strong> Maus freigeben, etwa für «Raum zurücksetzen». Ins Labor klicken, um weiterzuforschen.</li>
       </ul>
       <p class="muted">Notiere nach jedem Labor den neuen Code zusammen mit deinem Spielernamen und der Levelnummer.</p>
@@ -354,7 +354,7 @@
       const engine = new LabEngine($('viewport'), {
         onWin: showSuccess,
         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
-        onTask: (step,text) => { $('taskBanner').hidden=step===null; $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?`LABOR ${level} · FORSCHUNG`:`TUTORIAL · ${step}`; $('taskText').textContent=text; },
+        onTask: (step,text) => { $('taskBanner').hidden=step===null; $('taskText').textContent=text; },
         onQuiz: openQuiz,
         onResearch: openResearch,
         onCode: request => { activeCode=request; $('codeTitle').textContent=request.title; $('doorCode').value=''; $('doorError').textContent=''; $('doorLabel').textContent=request.numeric?`${request.length}-stelliger Zahlencode`:'Buchstabencode'; $('doorCode').maxLength=request.numeric?request.length:24; $('doorCode').inputMode=request.numeric?'numeric':'text'; $('doorCode').classList.toggle('numeric',!!request.numeric); $('doorCode').classList.toggle('longPin',!!request.numeric&&request.length>6); $('numberPad').hidden=!request.numeric; show('codeDialog'); $('doorCode').focus(); }
@@ -502,7 +502,7 @@
       });
       $('newForm').addEventListener('submit', e => {
         e.preventDefault();
-        try { $('newError').textContent = ''; player=validateName($('newName').value); level=0; startLevel(); }
+        try { $('newError').textContent = ''; player=validateName($('newName').value); prepare(player,0); }
         catch (err) { $('newError').textContent = err.message; }
       });
       $('loginForm').addEventListener('submit', e => {

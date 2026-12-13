@@ -94,3 +94,20 @@ export function forestName(input,catalog){
   if(!/(?:holz|wald)$/.test(name))return name;
   return catalog.find(t=>stem(t.name)===stem(name))?.name??name;
 }
+
+// Einheitliche Rückmeldung für Tafel, Kartenmarkierung und Auswahlfeld.
+const bands=[[0,98,76],[156,219,94],[255,224,76],[255,171,55],[244,119,28]];
+export function feedbackStyle(result){
+  const green={color:'#00624c',ink:'#ffffff'},red={color:'#b42332',ink:'#ffffff'};
+  const d=result.distance;
+  if(result.duplicate||result.spelling===false||!Number.isFinite(d))
+    return result.points===100?green:red;
+  if(d<=50)return green;
+  if(d>150)return red;
+  const x=(d-50)/25,i=Math.min(3,Math.floor(x));
+  const rgb=bands[i].map((v,j)=>Math.round(v+(bands[i+1][j]-v)*(x-i)));
+  const color='#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+  const linear=rgb.map(v=>v<=10?v/3294.6:((v/255+.055)/1.055)**2.4);
+  const light=.2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+  return {color,ink:light>.179?'#000000':'#ffffff'};
+}

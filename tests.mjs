@@ -82,3 +82,9 @@ assert.equal(forestName('Brandholz',[{name:'Brand'}]),'Brand');
 for(const [name,pin] of [['Gulmenholz',[2691873,1231827]],['Winterbergholz',[2691285,1232624]],['Gerenholz',[2693374,1229559]],['Chaltenbodenholz',[2690950,1229150]],['Hüttner Egg',[2692870,1224169]]]){
  assert.equal(score(pin,woods.find(t=>t.name===name).geometry).points,100);
 }
+import {feedbackStyle} from './geo-quiz.js';
+for(const [distance,color] of [[0,'#00624c'],[50,'#00624c'],[75,'#9cdb5e'],[100,'#ffe04c'],[125,'#ffab37'],[150,'#f4771c'],[150.01,'#b42332']]){
+ assert.equal(feedbackStyle({distance}).color,color);
+}
+assert.equal(new Set(Array.from({length:101},(_,i)=>feedbackStyle({distance:i+50}).color)).size,101);
+assert.equal(feedbackStyle({distance:1,duplicate:true,points:0}).color,'#b42332');
