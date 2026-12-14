@@ -1,6 +1,7 @@
-import { mapping, score, evaluateRound, feedbackStyle, forestName, jokerScore, duplicateJokers } from './geo-quiz.js?v=113';
-import { THREE as T, TABLE, box, packedImage } from './engine.js?v=113';
-import { loadRelief } from './relief-loader.js?v=113';
+import { MeshBVH, acceleratedRaycast } from './vendor/bvh.js';
+import { mapping, score, evaluateRound, feedbackStyle, forestName, jokerScore, duplicateJokers } from './geo-quiz.js?v=116';
+import { THREE as T, TABLE, box, packedImage } from './engine.js?v=116';
+import { loadRelief } from './relief-loader.js?v=116';
 
 // Private Kapselung der Originalmodule des Kartenprojektors v5.10
 const modules = {};
@@ -1591,8 +1592,21 @@ function tableKeys(engine,p,controls){
   const strip=document.createElement('canvas');strip.width=1536;strip.height=144;
   const ctx=strip.getContext('2d'),tex=new T.CanvasTexture(strip);
   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
-  const key=new T.Mesh(new T.PlaneGeometry(1.96,.145),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
-  key.rotation.x=-Math.PI/2;key.position.set(0,TABLE.y+.035,1.91);
+  const key=new T.Mesh(new T.PlaneGeometry(1.08,.145),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
+  key.rotation.x=-Math.PI/2;key.position.set(-.44,TABLE.y+.035,1.91);
+  const label=document.createElement('canvas');label.width=768;label.height=144;
+  const photoTex=new T.CanvasTexture(label);photoTex.colorSpace=T.SRGBColorSpace;
+  const photoKey=new T.Mesh(new T.PlaneGeometry(.85,.145),new T.MeshBasicMaterial({map:photoTex,toneMapped:false}));
+  photoKey.rotation.x=-Math.PI/2;photoKey.position.set(.555,TABLE.y+.035,1.91);
+  engine.register(photoKey,{interactive:true,solid:false,onClick:()=>p.switchPhoto().catch(err=>{if(!p.signal.aborted)console.warn(err);})});
+  let previous;
+  keys.push(()=>{
+    const text=p.pending?'Lädt …':p.photo?(p.partial?'Karte · Teilbild':'Zur Karte'):'SWISSIMAGE';
+    if(previous===text)return;
+    previous=text;
+    const d=label.getContext('2d');d.fillStyle=p.photo?'#80ebce':'#165174';d.fillRect(0,0,768,144);
+    d.fillStyle=p.photo?'#082934':'white';d.font='bold 85px sans-serif';d.textAlign='center';d.fillText(text,384,102,725);photoTex.needsUpdate=true;
+  });
   engine.register(key,{interactive:true,solid:false,onClick:()=>p.toggleArea()});
   let last;
   keys.push(()=>{
@@ -1613,7 +1627,7 @@ export class ProjectorEngine {
   constructor(relief,{layout,layers=[],signal,code}={}){
     this.relief=relief;this.signal=signal;this.layout=layout;this.active=new Set(layers);
     this.code=code;this.painters=new Map();
-    this.canvas=document.createElement('canvas');this.canvas.width=1200;this.canvas.height=1754;
+    this.canvas=document.createElement('canvas');this.canvas.width=2048;this.canvas.height=Math.round(2048*relief.size.depth/relief.size.width);
     this.texture=new T.CanvasTexture(this.canvas);this.texture.anisotropy=8;this.texture.colorSpace=T.SRGBColorSpace;
     this.material=new T.MeshStandardMaterial({map:this.texture,roughness:1,side:T.DoubleSide});
     // Die senkrechten Seiten des STL-Sockels liegen ausserhalb der Kartenebene.
@@ -1631,6 +1645,125 @@ export class ProjectorEngine {
       return old;
     });
     this.render();
+  }
+  // Lokales Tisch-Y inklusive Kronen. Derselbe BVH wie beim Gehen.
+  getElevationAtLV95(easting,northing){
+    const [w,s,e,n]=this.layout.bbox_lv95;
+    if(!(easting>=w&&easting<=e&&northing>=s&&northing<=n))return null;
+    const {root,size,meshes}=this.relief;
+    const x=((easting-w)/(e-w)-.5)*size.width,z=(.5-(northing-s)/(n-s))*size.depth;
+    const ray=this.vertical;
+    ray.ray.origin.set(T.MathUtils.clamp(x,-size.width/2+1e-8,size.width/2-1e-8),size.height+.1,T.MathUtils.clamp(z,-size.depth/2+1e-8,size.depth/2-1e-8)).applyMatrix4(root.matrixWorld);
+    const hit=ray.intersectObjects(meshes,false)[0];
+    return hit?hit.point.applyMatrix4(this.inverseRoot).y:null;
+  }
+  async buildSurface(){
+    const [woods,extra,places,region]=await Promise.all(['quiz2','joker2','quiz3','region'].map(async name=>
+      (await read('./assets/maps/'+name+'.json',this.signal)).json()));
+    const {root,size,meshes,format,scale}=this.relief;
+    const [w,s,e,n]=this.layout.bbox_lv95,dx=e-w,dz=n-s;
+    const sx=size.width/dx,sz=size.depth/dz,sy=sx*1.6;
+    // Rasterisierung der echten LV95-Polygone mit Löchern, 2.5 m je Pixel.
+    const mask=document.createElement('canvas');
+    const W=mask.width=Math.ceil(dx/2.5),H=mask.height=Math.ceil(dz/2.5);
+    const c=mask.getContext('2d',{willReadFrequently:true});
+    const fill=g=>{
+      if(!['Polygon','MultiPolygon'].includes(g.type))return;
+      c.beginPath();drawVector(c,g,([x,y])=>[(x-w)*W/dx,(n-y)*H/dz]);c.fill('evenodd');
+    };
+    for(const row of [...woods,...extra])fill(row.geometry);
+    const data=c.getImageData(0,0,W,H).data;
+    function canopy(u,v){
+      const x=Math.round(u*W-.5),y=Math.round((1-v)*H-.5);
+      let sum=0;
+      for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){
+        if(x+i>=0&&x+i<W&&y+j>=0&&y+j<H)
+          sum+=data[((y+j)*W+x+i)*4+3]*(3-Math.abs(i))*(3-Math.abs(j));
+      }
+      return sum/(81*255);
+    }
+    const mesh=meshes[0],g=mesh.geometry,a=g.attributes.position,uv=g.attributes.projectionUv;
+    const colors=new T.BufferAttribute(new Float32Array(3*a.count),3);
+    const bounds=new T.Box3().setFromBufferAttribute(a);
+    const axis=format==='stl'?2:1;
+    const base=bounds.min.getComponent(axis);
+    for(let i=0;i<a.count;i++){
+      const y=a.getComponent(i,axis);
+      const f=format==='stl'&&y<=base+.0001?0:canopy(uv.getX(i),uv.getY(i));
+      a.setComponent(i,axis,y+20*sy*f/scale);
+      colors.setXYZ(i,1-.76*f,1-.48*f,1-.73*f);
+    }
+    g.setAttribute('color',colors);a.needsUpdate=true;
+    g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+    size.height+=20*sy;
+    // Kleine Normalendetails aus der echten Geländeschummerung.
+    const bump=document.createElement('canvas');bump.width=1200;bump.height=1754;
+    this.painters.get(0)?.(bump.getContext('2d'));
+    this.material.bumpMap=new T.CanvasTexture(bump);
+    this.material.bumpScale=.00012;this.material.roughness=.81;
+    root.updateWorldMatrix(true,true);
+    this.inverseRoot=root.matrixWorld.clone().invert();
+    this.vertical=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
+    this.vertical.firstHitOnly=true;
+    g.boundsTree=new MeshBVH(g);mesh.raycast=acceleratedRaycast;
+    this.relief.getElevationAtLV95=this.getElevationAtLV95.bind(this);
+    // Exakter Punkt-in-Polygon-Test im LV95-Raum via Canvas-Pfad.
+    const paths=places.filter(p=>p.geometry.type==='Polygon').map(p=>{
+      const path=new Path2D(),bounds=new T.Box2();
+      drawVector(path,p.geometry,([x,y])=>{bounds.expandByPoint(new T.Vector2(x,y));return [x-w,n-y];});
+      return (x,y)=>x>=bounds.min.x&&x<=bounds.max.x&&y>=bounds.min.y&&y<=bounds.max.y&&c.isPointInPath(path,x-w,n-y,'evenodd');
+    });
+    const lake=new Path2D();drawVector(lake,region.lake,([x,y])=>[x-w,n-y]);
+    let seed=2056;
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    const boxes=[];
+    for(let E=Math.ceil(w/36)*36;E<e;E+=36)for(let N=Math.ceil(s/36)*36;N<n;N+=36){
+      const x=E+14*random()-7,z=N+14*random()-7;
+      if(!paths.some(test=>test(x,z))||
+        c.isPointInPath(lake,x-w,n-z,'evenodd')||canopy((x-w)/dx,(z-s)/dz)>.03)continue;
+      const ys=[[0,0],[-5,-7],[5,-7],[-5,7],[5,7]].map(([i,j])=>this.getElevationAtLV95(x+i,z+j));
+      if(ys.includes(null))continue;
+      const bottom=Math.min(...ys)-sy,top=ys[0]+(6+12*random())*sy;
+      boxes.push([(x-w-dx/2)*sx,(bottom+top)/2,(n-z-dz/2)*sz,top-bottom]);
+    }
+    const houses=this.buildings=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.88}),boxes.length);
+    const matrix=new T.Matrix4();
+    boxes.forEach(([x,y,z,h],i)=>{
+      houses.setMatrixAt(i,matrix.makeScale(10*sx,h,14*sz).setPosition(x,y,z));
+      houses.setColorAt(i,new T.Color(0xf6f5ef).multiplyScalar(.72+.28*random()));
+    });
+    houses.raycast=()=>{};root.add(houses);
+    mask.width=mask.height=0;
+  }
+  async switchPhoto(){
+    if(this.pending)return;
+    if(!this.painters.has('swissimage')){
+      this.pending=true;this.syncKeys();
+      try{
+        const b=core.parseLayoutCsv(await (await read('./assets/maps/nord.csv',this.signal)).text()).bbox_lv95;
+        const [w,s,e,n]=this.layout.bbox_lv95;
+        const wms='https://wms.geo.admin.ch/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ch.swisstopo.swissimage&STYLES=&CRS=EPSG:2056&BBOX='+b.join(',')+'&WIDTH=2048&HEIGHT=3525&FORMAT=image/jpeg';
+        for(const url of ['./assets/maps/nord-ortho.jpg',wms]){
+          await this.loadRaster('swissimage',url);
+          if(this.painters.has('swissimage'))break;
+        }
+        const paint=this.painters.get('swissimage');
+        if(paint)this.painters.set('swissimage',ctx=>{
+          ctx.save();ctx.translate(1200*(b[0]-w)/(e-w),1754*(n-b[3])/(n-s));
+          ctx.scale((b[2]-b[0])/(e-w),(b[3]-b[1])/(n-s));paint(ctx);ctx.restore();
+        });
+        else {
+          await this.loadRaster('fallback','./assets/tutorial/1.png');
+          const draw=this.painters.get('fallback');
+          if(draw){
+            const ratio=(1235210.135-s)/(n-s);
+            this.partial=ratio<.999;
+            this.painters.set('swissimage',ctx=>{ctx.save();ctx.translate(0,1754*(1-ratio));ctx.scale(1,ratio);draw(ctx);ctx.restore();});
+          }
+        }
+      }finally{this.pending=false;this.syncKeys();}
+    }
+    this.photo=!this.photo&&this.painters.has('swissimage');this.render();
   }
   async loadArea(ids){
     const mask=await (await read('./assets/maps/gemeinde.geojson',this.signal)).json();
@@ -1711,10 +1844,17 @@ export class ProjectorEngine {
   setLayer(id,on){if(on)this.active.add(id);else this.active.delete(id);this.render();}
   toggleLayer(id){this.setLayer(id,!this.active.has(id));}
   render(){
-    const c=this.canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,1200,1754);
+    const c=this.canvas.getContext('2d');
+    c.setTransform(this.canvas.width/1200,0,0,this.canvas.height/1754,0,0);
+    const tint=!this.photo&&!this.active.has(1);
+    if(this.material.vertexColors!==tint){this.material.vertexColors=tint;this.material.needsUpdate=true;}
+    c.fillStyle='#fff';c.fillRect(0,0,1200,1754);
     this.active.add(0);this.syncKeys?.();
     // Die Basis bleibt auch ausserhalb der Gemeinde erhalten.
     this.painters.get(0)?.(c);
+    if(this.photo){
+      this.painters.get('swissimage')(c);this.overlay?.(c);this.texture.needsUpdate=true;return;
+    }
     if(this.localOnly)this.painters.get('areasee')?.(c);
     c.save();
     if(this.localOnly)c.clip(this.outline,'evenodd');
@@ -1751,7 +1891,7 @@ export class ProjectorEngine {
   }
   dispose(){
     this.relief.meshes.forEach((m,i)=>{m.material=this.originals[i][0];m.geometry.setAttribute('uv',this.originals[i][1]);});
-    this.canvas.remove();this.material.dispose();this.texture.dispose();
+    this.buildings?.dispose();this.material.bumpMap?.dispose();this.canvas.remove();this.material.dispose();this.texture.dispose();
   }
 }
 
@@ -2347,6 +2487,9 @@ export function buildMapRoom(engine,config){
       const ratio=info.model_width_mm/info.model_depth_mm;
       if(Math.abs(relief.size.width/relief.size.depth-ratio)>.002)throw Error('STL und layout.csv stimmen nicht überein.');
     }
+    projector=new ProjectorEngine(relief,{layout:info,layers,signal,code});
+    await projector.loadRaster(0,config.theme===5||config.theme===0?'./assets/maps/nord.png':localMaps[0]);
+    await projector.buildSurface();
     // Seitenflächen direkt an den vier Rändern des Originalrasters.
     if(relief.format==='json'){
       const {cols,rows}=relief.meta, a=relief.meshes[0].geometry.attributes.position;
@@ -2366,11 +2509,10 @@ export function buildMapRoom(engine,config){
     engine.register(relief.root,{solid:false,interactive:true,onRightClick(){if(engine.terrain)engine.enterTerrain();},onClick(){
       if(isQuiz)quiz?.click();else tour?.click();
     }});
-    projector=new ProjectorEngine(relief,{layout:info,layers,signal,code});
     const rasters=config.theme===5?{0:'./assets/maps/nord.png'}:config.theme===0?{...localMaps,0:'./assets/maps/nord.png'}:config.maps??localMaps;
     await Promise.all(Object.entries(rasters).map(async ([key,url])=>{
       const id=Number(key);
-      if(isQuiz&&!config.allowed.includes(id))return;
+      if(id===0||isQuiz&&!config.allowed.includes(id))return;
       if(/\.geojson$/i.test(url))await projector.loadGeoJSON(id,url);
       else await projector.loadRaster(id,url);
     }));

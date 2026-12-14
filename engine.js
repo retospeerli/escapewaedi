@@ -819,7 +819,7 @@ export class LabEngine {
   // Alle Höhenabfragen treffen ausschliesslich das Terrain, nie die Nadel.
   setupTerrain(relief,onPin,onMode){
     for(const mesh of relief.meshes){
-      mesh.geometry.boundsTree=new MeshBVH(mesh.geometry);
+      mesh.geometry.boundsTree??=new MeshBVH(mesh.geometry);
       mesh.raycast=acceleratedRaycast;
     }
     this.ray.firstHitOnly=true;
@@ -857,8 +857,14 @@ export class LabEngine {
     p.x=clamp(p.x+step*(r*Math.cos(this.yaw)-f*Math.sin(this.yaw)),-x,x);
     p.z=clamp(p.z-step*(f*Math.cos(this.yaw)+r*Math.sin(this.yaw)),-z,z);
     p.y=relief.size.height+.1;
-    const origin=relief.root.localToWorld(p),down=v(0,-1,0);
-    const h=this.groundHit(origin,down);
+    const origin=relief.root.localToWorld(p.clone()),down=v(0,-1,0);
+    let h;
+    if(relief.getElevationAtLV95){
+      const [west,south,east,north]=relief.meta.bbox_lv95;
+      const y=relief.getElevationAtLV95(west+(.5+p.x/relief.size.width)*(east-west),south+(.5-p.z/relief.size.depth)*(north-south));
+      if(y==null)return;
+      h={point:relief.root.localToWorld(v(p.x,y,p.z))};
+    }else h=this.groundHit(origin,down);
     if(!h)return;
     let floor=h.point.y;
     // Untere Halbkugel der Kapsel an den seitlichen Kontaktpunkten prüfen.

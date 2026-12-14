@@ -22,9 +22,15 @@ function terrain(d, layout) {
      v.some(n=>!Number.isFinite(n)||n<-.0001||n>d.max_height_mm+1))
     throw Error('Ungültige Rastergrösse oder Höhe.');
   // PlaneGeometry beginnt oben links. Zeile 0 bleibt am Nordrand.
-  const g=new T.PlaneGeometry(w,h,cols,rows);
+  const nx=cols*Math.ceil(512/cols), nz=rows*Math.ceil(768/rows);
+  const g=new T.PlaneGeometry(w,h,nx,nz);
   g.rotateX(-Math.PI/2);
-  v.forEach((z,i)=>g.attributes.position.setY(i,z));
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+    const x=i*cols/nx,y=j*rows/nz,a=Math.min(cols-1,Math.floor(x)),b=Math.min(rows-1,Math.floor(y));
+    const k=b*(cols+1)+a,l=k+cols+1;
+    const row=t=>v[t]+(v[t+1]-v[t])*(x-a);
+    g.attributes.position.setY(j*(nx+1)+i,row(k)+(row(l)-row(k))*(y-b));
+  }
   g.computeVertexNormals();
   return g;
 }
@@ -119,7 +125,7 @@ export async function loadRelief(source,options={}) {
           const d=JSON.parse((await data.text()).replace(/^\uFEFF/,''));
           geometry=terrain(d,layout);
           const {values_mm,...info}=d;
-          meta={...layout,...info};
+          meta={...layout,...info,cols:geometry.parameters.widthSegments,rows:geometry.parameters.heightSegments};
         } else geometry=new STLLoader().parse(await data.arrayBuffer());
         model=new T.Mesh(geometry,new T.MeshStandardMaterial({color:0xffffff,roughness:.92,side:T.DoubleSide}));
       }

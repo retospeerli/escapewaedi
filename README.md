@@ -1,6 +1,6 @@
-# Geografie-Escape-Room V1.15 – Wädenswil
+# Geografie-Escape-Room V1.16 – Wädenswil
 Den ZIP-Inhalt mit index.html im Hauptverzeichnis auf GitHub Pages bereitstellen (main, /).
-Die Startdatei index.html enthält die Spielmodule, Three.js, STL und GeoJSON. Alle benötigten Kartenbilder sind als WebP oder PNG direkt eingebettet. Die PNGs im assets-Ordner dienen als Reserve und der modularen Version. Nur die interaktiven Wandseiten benötigen weiterhin Internet. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
+Die Startdatei index.html enthält die Spielmodule, Three.js, STL und GeoJSON. Alle benötigten Kartenbilder sind als WebP oder PNG direkt eingebettet. Die PNGs im assets-Ordner dienen als Reserve und der modularen Version. Die Wandseiten und der optionale WMS-Abruf benötigen Internet. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
 
 ## Modell
 Räume 1 bis 4 zeigen dasselbe Gebiet mit unterschiedlichen Ebenen. Die Geometrie entsteht aus swissALTIRegio in LV95. Das 10-m-Raster wurde auf rund 25 m abgetastet. 324 × 473 Höhenpunkte, Überhöhung Faktor 1,6. waedenswil.stl wurde aus waedi-v102.json erzeugt. Dieses Raster wird bei STL-Ladefehlern verwendet. Das ältere Raster mit 4400 Punkten ist nur im Tutorial eine zusätzliche Reserve. Norden liegt beim Start hinten in Richtung Tür.
@@ -103,3 +103,11 @@ Nach der letzten Tür ist der Escape-Room geschafft. Auf dem Abschlussbildschirm
 
 - V1.15 · Nach der letzten Tür erscheint die Abschlussfrage mit dem vergrösserbaren Bild zielbild.jpg. Die Kinder geben ihre Antwort der Lehrperson oder im LMS ab. Das Spiel übermittelt und bewertet diese Antwort nicht. Der Bonusflug ist unabhängig davon verfügbar. Das Foto ist auch direkt in index.html enthalten.
 - V1.14 · Freiwilliger Segelflug über Wädenswil nach Abschluss der fünf Räume.
+
+## V1.16 · Relief und SWISSIMAGE
+
+Die Taste SWISSIMAGE vorne rechts schaltet unabhängig von den Quiz-Ebenen auf das reine Luftbild und zurück. Die Kartenwahl bleibt erhalten. Die alte Taste 1 bleibt für kombinierte Ebenen erhalten. Quelle © swisstopo. Optional die folgende Datei als assets/maps/nord-ortho.jpg ablegen, auch bei der gebündelten index.html. Ohne diese Datei wird die URL beim ersten Umschalten angefragt. Bei Ausfall bleibt im Nordstreifen die Schummerung über dem älteren Luftbildausschnitt sichtbar.
+
+https://wms.geo.admin.ch/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ch.swisstopo.swissimage&STYLES=&CRS=EPSG:2056&BBOX=2688195.741,1223420.776,2696260.006,1237300&WIDTH=2048&HEIGHT=3525&FORMAT=image/jpeg
+
+ProjectorEngine.getElevationAtLV95(E,N) ergibt nach buildSurface() lokales Y in Tischmetern einschliesslich Wald, ausserhalb null. Die Geländedreiecke werden direkt über den gemeinsamen BVH geschnitten. Der Nordraster wird bilinear auf 646 × 1112 Segmente unterteilt. Die 20 m hohen Kronen folgen den Polygonen von quiz2 und joker2 mit einer ca. 10 m breiten Filterzone. Die wirksame Kantenschärfe ist durch den Punktabstand begrenzt. Die Gebäude sind symbolische Instanzen innerhalb der fünf Ortsflächen aus quiz3. Sie bilden keine einzelnen amtlichen Gebäude ab. Die Höhenüberhöhung beträgt wie beim Gelände 1,6. Das vollständige STL bleibt erhalten.
