@@ -1,9 +1,9 @@
-# Geografie-Escape-Room V1.16 – Wädenswil
+# Geografie-Escape-Room V1.17 – Wädenswil
 Den ZIP-Inhalt mit index.html im Hauptverzeichnis auf GitHub Pages bereitstellen (main, /).
-Die Startdatei index.html enthält die Spielmodule, Three.js, STL und GeoJSON. Alle benötigten Kartenbilder sind als WebP oder PNG direkt eingebettet. Die PNGs im assets-Ordner dienen als Reserve und der modularen Version. Die Wandseiten und der optionale WMS-Abruf benötigen Internet. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
+Die Startdatei index.html enthält die Spielmodule, Three.js, das komprimierte Höhenraster und GeoJSON. Alle benötigten Kartenbilder sind als WebP oder PNG direkt eingebettet. Die PNGs im assets-Ordner dienen als Reserve und der modularen Version. Die Wandseiten und der optionale WMS-Abruf benötigen Internet. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
 
 ## Modell
-Räume 1 bis 4 zeigen dasselbe Gebiet mit unterschiedlichen Ebenen. Die Geometrie entsteht aus swissALTIRegio in LV95. Das 10-m-Raster wurde auf rund 25 m abgetastet. 324 × 473 Höhenpunkte, Überhöhung Faktor 1,6. waedenswil.stl wurde aus waedi-v102.json erzeugt. Dieses Raster wird bei STL-Ladefehlern verwendet. Das ältere Raster mit 4400 Punkten ist nur im Tutorial eine zusätzliche Reserve. Norden liegt beim Start hinten in Richtung Tür.
+Räume 1 bis 4 zeigen dasselbe Gebiet mit unterschiedlichen Ebenen. Das neue Geländemodell stammt aus 135 swissALTI3D-Kacheln mit 2 m Rasterweite (© swisstopo). Die genauen Quelldateien stehen in assets/reliefs/swissALTI3D.txt. Für die Spielgeometrie wurden die Messwerte auf ca. 8 m gemittelt. Das Nordmodell umfasst 1009 × 1736 Punkte. Die Höhe in Modellmillimetern ist (Höhe in m − 340) × 1,6 × 400 / 8064,265. Die 3D-Gebäude und die Walderhöhung wurden entfernt. Die 2D-Lernebenen bleiben verfügbar. Die Schummerung mit 4032 × 6940 Pixeln entstand mit GDAL aus dem 2-m-Modell. Die Textur am Tisch nutzt 2304 Pixel Breite. Alle Räume verwenden hd.json bzw. die eingebettete Fassung. Das frühere STL und die früheren Raster sind im ZIP archiviert. Norden liegt beim Start hinten in Richtung Tür.
 - https://retospeerli.github.io/kartenprojektor/stl/relief-heightmap.json
 - https://retospeerli.github.io/kartenprojektor/examples/layout.csv
 - EPSG 2056, West 2688195.741, Süd 1223420.776, Ost 2696260.006, Nord 1235210.135
@@ -30,21 +30,21 @@ Wähle einen Spielernamen mit mindestens sechs Buchstaben. Nach jedem Raum den N
 
 ## Datenstand
 Die JSON-Dateien quiz1, quiz2, quiz3, quiz4 und quiz5 enthalten die Prüfgeometrien in LV95. Grundlage sind die bestehenden Daten und Auszüge von swisstopo aus swissTLM3D, swissNAMES3D und swissBOUNDARIES3D (2026). Gulmenbach und Zopfbach stammen vom Kanton Zürich, OGD 45.1, https://maps.zh.ch/wfs/OGDZHWFS . Die Bezeichnung Reidbachweiher wurde dem unbenannten Weiher am Reidbach beim Campus zugeordnet. Die Bezeichnung Höhronen wird als grosszügig gewerteter Geländepunkt verwendet.
-Für Raum 5 wird das Höhenraster mit 27 swissALTI3D-Kacheln bis N 1237300 erweitert. Die Schummerung im Norden stammt von https://wms.geo.admin.ch/ . Die Wappen sind aus den in assets/wappen/Quellen.txt einzeln verlinkten Wikimedia-Commons-Dateien als PNG gerendert. Das Originalrelief der anderen Räume bleibt erhalten.
+Tutorial und Raum 5 reichen bis N 1237300. Die Wappen sind aus den in assets/wappen/Quellen.txt einzeln verlinkten Wikimedia-Commons-Dateien als PNG gerendert. Das Originalrelief der anderen Räume bleibt erhalten.
 - wasser.geojson aus dem Gewässernetz swissTLM3D der Bundes-Geodaten-API. Alle Linien nach Gewässernummer zusammengeführt und am Relief beschnitten. Das Lösungslayer zeigt auch das Gewässerraster.
 - orte.geojson aus swissNAMES3D 2026, Ortsflächen aus swissNAMES3D_PLY (Objektart Ort), Strassenpass und Referenzpunkt der Brücke. In der gesamten Ortsfläche gelten 100 Punkte. Ausserhalb gilt die kürzeste Distanz zum Rand. Die politische Gemeindegrenze dient nur der Orientierung. Die Prüfengine unterstützt auch Polygonflächen mit Löchern.
 - verkehr.geojson aus swissTLM3D Strassen. Autobahn und Klassen 6, 8 und 10 m. Für die A3 zählen beide Fahrbahnen innerhalb des Modells. Die Brücke ist ein eigenes Punktziel.
 - gemeinde.geojson aus swissBOUNDARIES3D, BFS 293.
 - https://api3.geo.admin.ch/rest/services/ech/MapServer/
 - https://data.geo.admin.ch/ch.swisstopo.swissnames3d/
-- Lokaler Beschleuniger für die Strahlabfragen auf dem STL-Modell mit three-mesh-bvh 0.8.3. Lizenz in vendor/LICENSE.
+- Lokaler Beschleuniger für die Strahlabfragen auf dem Höhenmodell mit three-mesh-bvh 0.8.3. Lizenz in vendor/LICENSE.
 - Optionale Tests mit Node 24 über node tests.mjs. Für die Website ist Node unnötig.
 
 ## Karten im Tutorial
 
 1 Luftbild · 2 Landeskarte · 3 Gewässer · 4 Verkehrswege · 5 Gemeindegrenzen · 6 Siedlungsflächen · 7 Ortschaften · 8 Bauten · 9 Wald · 0 Schummerung
 
-Luftbild und Landeskarte wechseln sich als Hintergrund ab. Acht PNGs aus Grossrelief-heute wurden auf 1401 × 2048 Pixel verkleinert. Drei grosse Ortsnamen ergänzen Ebene 7. Die exportierte Gewässerkarte war vollständig transparent. Deshalb nutzt das Tutorial assets/maps/3.png für Gewässer und assets/maps/nord.png für die Schummerung. Das Kombinationsbild zeigt bereits enthaltene Ebenen. Das Tutorial verwendet wie Raum 5 das erweiterte Nordrelief. Der zusätzliche Nordstreifen zeigt Schummerung, See und Gemeindegrenzen. Die älteren Rasterebenen enden an ihrer ursprünglichen Nordgrenze. Die Kalibrierung für den physischen Projektor liegt zur Referenz bei und wird auf dem virtuellen Tisch nicht angewendet.
+Luftbild und Landeskarte wechseln sich als Hintergrund ab. Acht PNGs aus Grossrelief-heute wurden auf 1401 × 2048 Pixel verkleinert. Drei grosse Ortsnamen ergänzen Ebene 7. Die exportierte Gewässerkarte war vollständig transparent. Deshalb nutzt das Tutorial assets/maps/3.png für Gewässer und assets/maps/schummerung-hd.webp für die Schummerung. Das Kombinationsbild zeigt bereits enthaltene Ebenen. Das Tutorial verwendet wie Raum 5 das erweiterte Nordrelief. Der zusätzliche Nordstreifen zeigt Schummerung, See und Gemeindegrenzen. Die älteren Rasterebenen enden an ihrer ursprünglichen Nordgrenze. Die Kalibrierung für den physischen Projektor liegt zur Referenz bei und wird auf dem virtuellen Tisch nicht angewendet.
 
 ## Ursprüngliche Rasterdateien (assets/maps)
 © Bundesamt für Landestopografie swisstopo, https://wms.geo.admin.ch/
@@ -104,10 +104,10 @@ Nach der letzten Tür ist der Escape-Room geschafft. Auf dem Abschlussbildschirm
 - V1.15 · Nach der letzten Tür erscheint die Abschlussfrage mit dem vergrösserbaren Bild zielbild.jpg. Die Kinder geben ihre Antwort der Lehrperson oder im LMS ab. Das Spiel übermittelt und bewertet diese Antwort nicht. Der Bonusflug ist unabhängig davon verfügbar. Das Foto ist auch direkt in index.html enthalten.
 - V1.14 · Freiwilliger Segelflug über Wädenswil nach Abschluss der fünf Räume.
 
-## V1.16 · Relief und SWISSIMAGE
+## V1.17 · Relief und SWISSIMAGE
 
 Die Taste SWISSIMAGE vorne rechts schaltet unabhängig von den Quiz-Ebenen auf das reine Luftbild und zurück. Die Kartenwahl bleibt erhalten. Die alte Taste 1 bleibt für kombinierte Ebenen erhalten. Quelle © swisstopo. Optional die folgende Datei als assets/maps/nord-ortho.jpg ablegen, auch bei der gebündelten index.html. Ohne diese Datei wird die URL beim ersten Umschalten angefragt. Bei Ausfall bleibt im Nordstreifen die Schummerung über dem älteren Luftbildausschnitt sichtbar.
 
 https://wms.geo.admin.ch/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ch.swisstopo.swissimage&STYLES=&CRS=EPSG:2056&BBOX=2688195.741,1223420.776,2696260.006,1237300&WIDTH=2048&HEIGHT=3525&FORMAT=image/jpeg
 
-ProjectorEngine.getElevationAtLV95(E,N) ergibt nach buildSurface() lokales Y in Tischmetern einschliesslich Wald, ausserhalb null. Die Geländedreiecke werden direkt über den gemeinsamen BVH geschnitten. Der Nordraster wird bilinear auf 646 × 1112 Segmente unterteilt. Die 20 m hohen Kronen folgen den Polygonen von quiz2 und joker2 mit einer ca. 10 m breiten Filterzone. Die wirksame Kantenschärfe ist durch den Punktabstand begrenzt. Die Gebäude sind symbolische Instanzen innerhalb der fünf Ortsflächen aus quiz3. Sie bilden keine einzelnen amtlichen Gebäude ab. Die Höhenüberhöhung beträgt wie beim Gelände 1,6. Das vollständige STL bleibt erhalten.
+ProjectorEngine.getElevationAtLV95(E,N) liefert lokales Y in Tischmetern, ausserhalb null. Das Gehen und die Tafeln verwenden dieselbe Geländeoberfläche.

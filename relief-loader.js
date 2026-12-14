@@ -8,6 +8,24 @@ const positive = n => Number.isFinite(n) && n > 0;
 const validBox = b => Array.isArray(b) && b.length === 4 &&
   b.every(Number.isFinite) && b[0]<b[2] && b[1]<b[3];
 
+// Nordraster exakt auf die kleinere LV95-Box beschneiden. Die letzte
+// Zeile bleibt am Südrand, der neue Nordrand wird linear interpoliert.
+function cropNorth(d,layout){
+  if(!layout||!d.swissHD)return;
+  const [w,s,e,n]=d.bbox_lv95,b=layout.bbox_lv95;
+  if(b[3]===n||b[0]!==w||b[1]!==s||b[2]!==e||b[3]>n||b[3]<=s)return;
+  const length=d.rows*(b[3]-s)/(n-s),rows=Math.round(length);
+  const stride=d.cols+1,values=new Array((rows+1)*stride);
+  for(let j=0;j<=rows;j++){
+    const y=d.rows-length*(1-j/rows),k=Math.min(d.rows-1,Math.floor(y));
+    for(let i=0;i<stride;i++){
+      const p=k*stride+i,v=d.values_mm[p];
+      values[j*stride+i]=v+(d.values_mm[p+stride]-v)*(y-k);
+    }
+  }
+  Object.assign(d,{rows,values_mm:values,bbox_lv95:b,model_depth_mm:layout.model_depth_mm});
+}
+
 function terrain(d, layout) {
   const {cols,rows,model_width_mm:w,model_depth_mm:h,values_mm:v,bbox_lv95:b}=d;
   if(d.schema !== 'grossrelief-heightmap-v1' || !validBox(b) || !positive(w) || !positive(h))
@@ -123,6 +141,7 @@ export async function loadRelief(source,options={}) {
         let geometry;
         if(format==='json') {
           const d=JSON.parse((await data.text()).replace(/^\uFEFF/,''));
+          cropNorth(d,layout);
           geometry=terrain(d,layout);
           const {values_mm,...info}=d;
           meta={...layout,...info,cols:geometry.parameters.widthSegments,rows:geometry.parameters.heightSegments};
