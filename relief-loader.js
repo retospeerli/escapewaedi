@@ -26,7 +26,7 @@ function cropNorth(d,layout){
   Object.assign(d,{rows,values_mm:values,bbox_lv95:b,model_depth_mm:layout.model_depth_mm});
 }
 
-function terrain(d, layout) {
+function terrain(d, layout,high=true) {
   const {cols,rows,model_width_mm:w,model_depth_mm:h,values_mm:v,bbox_lv95:b}=d;
   if(d.schema !== 'grossrelief-heightmap-v1' || !validBox(b) || !positive(w) || !positive(h))
     throw Error('Schema, LV95-Grenzen oder Modellmasse ungültig.');
@@ -40,7 +40,8 @@ function terrain(d, layout) {
      v.some(n=>!Number.isFinite(n)||n<-.0001||n>d.max_height_mm+1))
     throw Error('Ungültige Rastergrösse oder Höhe.');
   // PlaneGeometry beginnt oben links. Zeile 0 bleibt am Nordrand.
-  const nx=cols*Math.ceil(512/cols), nz=rows*Math.ceil(768/rows);
+  const nx=high?cols*Math.ceil(512/cols):Math.round(cols*.75);
+  const nz=high?rows*Math.ceil(768/rows):Math.round(rows*.75);
   const g=new T.PlaneGeometry(w,h,nx,nz);
   g.rotateX(-Math.PI/2);
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
@@ -122,7 +123,7 @@ function normalize(model,format,meta,{width=1.2,depth=.6,upAxis,quarterTurns=0})
 export async function loadRelief(source,options={}) {
   const errors=[], {signal,layout}=options;
   for(const entry of Array.isArray(source)?source:[source]) {
-    let model,draco;
+    let model,draco,createGrid;
     try {
       signal?.throwIfAborted();
       const file=typeof File!=='undefined' && entry instanceof File;
@@ -142,14 +143,15 @@ export async function loadRelief(source,options={}) {
         if(format==='json') {
           const d=JSON.parse((await data.text()).replace(/^\uFEFF/,''));
           cropNorth(d,layout);
-          geometry=terrain(d,layout);
+          createGrid=high=>terrain(d,layout,high);
+          geometry=createGrid(options.high??true);
           const {values_mm,...info}=d;
           meta={...layout,...info,cols:geometry.parameters.widthSegments,rows:geometry.parameters.heightSegments};
         } else geometry=new STLLoader().parse(await data.arrayBuffer());
         model=new T.Mesh(geometry,new T.MeshStandardMaterial({color:0xffffff,roughness:.92,side:T.DoubleSide}));
       }
       signal?.throwIfAborted();
-      return normalize(model,format,meta,options);
+      return {...normalize(model,format,meta,options),createGrid};
     } catch(e) {
       release(model);
       signal?.throwIfAborted();

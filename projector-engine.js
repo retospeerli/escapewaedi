@@ -1,7 +1,7 @@
 import { MeshBVH, acceleratedRaycast } from './vendor/bvh.js';
-import { mapping, score, evaluateRound, feedbackStyle, forestName, jokerScore, duplicateJokers } from './geo-quiz.js?v=117';
-import { THREE as T, TABLE, box, packedImage } from './engine.js?v=117';
-import { loadRelief } from './relief-loader.js?v=117';
+import { mapping, score, evaluateRound, feedbackStyle, forestName, jokerScore, duplicateJokers } from './geo-quiz.js?v=118';
+import { THREE as T, TABLE, box, packedImage } from './engine.js?v=118';
+import { loadRelief } from './relief-loader.js?v=118';
 
 // Private Kapselung der Originalmodule des Kartenprojektors v5.10
 const modules = {};
@@ -1563,7 +1563,8 @@ root.GrossreliefRoads={VERSION,roadClass,classify,read,paint,canvas};
 })(modules);
 
 const {GrossreliefCore:core,GrossreliefRoads:roads,GrossreliefHydro:hydro}=modules;
-const labels=['Schummerung','Luftbild','Landeskarte','Gewässer','Verkehrswege','Grenzen','Siedlungen','Ortschaften','Bauten','Wald'];
+let highResolution=false;
+const labels=['Hohe Auflösung','Luftbild','Landeskarte','Gewässer','Verkehrswege','Grenzen','Siedlungen','Ortschaften','Bauten','Wald'];
 const localMaps=Object.fromEntries(labels.map((_,i)=>[i,i===0?'./assets/maps/9.png':i===3?'./assets/maps/3.png':'./assets/tutorial/'+i+'.png']));
 const order=[1,2,3,4,5,6,7,8,9,0];
 function tableKeys(engine,p,controls){
@@ -1578,14 +1579,14 @@ function tableKeys(engine,p,controls){
     engine.register(cap,{interactive:true,solid:false,onClick:()=>controls.select(id)});
     let last;
     return ()=>{
-      const locked=id!==0&&controls.locked(id),on=p.active.has(id),seen=controls.seen?.has(id);
+      const locked=id!==0&&controls.locked(id),on=id===0?highResolution:p.active.has(id),seen=controls.seen?.has(id);
       const state=[locked,on,seen].join();
       if(state===last)return;
       last=state;
       ctx.fillStyle=locked?'#303944':on?'#80ebce':'#17394c';ctx.fillRect(0,0,512,224);
       ctx.fillStyle=locked?'#adb6c0':on?'#082934':'white';ctx.textAlign='center';
       ctx.font='bold 48px sans-serif';
-      ctx.fillText(id+'   '+(locked?'GESPERRT':id===0?'BASIS':on?'AN':'AUS')+(seen?'  ✓':''),256,75,470);
+      ctx.fillText(id+'   '+(locked?'GESPERRT':on?'AN':'AUS')+(seen?'  ✓':''),256,75,470);
       ctx.font='bold 70px sans-serif';ctx.fillText(labels[id],256,174,480);tex.needsUpdate=true;
     };
   });
@@ -1627,7 +1628,7 @@ export class ProjectorEngine {
   constructor(relief,{layout,layers=[],signal,code}={}){
     this.relief=relief;this.signal=signal;this.layout=layout;this.active=new Set(layers);
     this.code=code;this.painters=new Map();
-    this.canvas=document.createElement('canvas');this.canvas.width=2304;this.canvas.height=Math.round(2304*relief.size.depth/relief.size.width);
+    this.canvas=document.createElement('canvas');this.canvas.width=highResolution?2304:1728;this.canvas.height=Math.round(this.canvas.width*relief.size.depth/relief.size.width);
     this.texture=new T.CanvasTexture(this.canvas);this.texture.anisotropy=8;this.texture.colorSpace=T.SRGBColorSpace;
     this.material=new T.MeshStandardMaterial({map:this.texture,roughness:1,side:T.DoubleSide});
     // Die senkrechten Seiten des STL-Sockels liegen ausserhalb der Kartenebene.
@@ -1784,7 +1785,9 @@ export class ProjectorEngine {
     // Die Basis bleibt auch ausserhalb der Gemeinde erhalten.
     this.painters.get(0)?.(c);
     if(this.photo){
-      this.painters.get('swissimage')(c);this.overlay?.(c);this.texture.needsUpdate=true;return;
+      this.painters.get('swissimage')(c);
+      c.save();c.globalCompositeOperation='multiply';c.globalAlpha=.36;
+      this.painters.get(0)?.(c);c.restore();this.overlay?.(c);this.texture.needsUpdate=true;return;
     }
     if(this.localOnly)this.painters.get('areasee')?.(c);
     c.save();
@@ -2009,7 +2012,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   const shortWalk=.016;
   let jumped=false,lastInstruction='';
   const moved=()=>placed[city]&&Math.hypot(placed[city].p[0]-wrong[0],placed[city].p[1]-wrong[1])>1;
-  const complete=()=>amount()>=required&&(!tutorial||(walked()&&looked()&&jumped&&seen.size===order.length&&moved()));
+  const complete=()=>amount()>=required&&(!tutorial||(walked()&&looked()&&jumped&&seen.size===9&&moved()));
   const question=tutorial?config.questionButton(engine,()=>{
     if(!results||done||engine.dialogOpen)return;
     engine.requestCode({title:'Wie heisst der grösste See auf dem Relief?',
@@ -2024,7 +2027,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
     if(!walked())return 'Laufe mit WASD oder den Pfeiltasten und schau dich mit der Maus um.';
     if(!looked())return 'Schau dich mit der Maus um.';
     if(!jumped)return 'Springe mit Rechtsklick auf das Relief.';
-    if(seen.size<order.length)return 'Probiere Schalter '+order.find(id=>!seen.has(id))+' am Tisch aus. ('+seen.size+'/10)';
+    if(seen.size<9)return 'Probiere Schalter '+order.find(id=>!seen.has(id))+' am Tisch aus. ('+seen.size+'/9)';
     if(hand>=0)return 'Setze die Tafel '+tasks[hand].name+' auf das Relief.';
     if(!moved())return 'Klicke die Tafel Wädenswil an und versetze sie.';
     if(amount()<3)return amount()+'/3 Tafeln gesetzt · Hole eine weitere Tafel.';
@@ -2032,6 +2035,13 @@ async function prepareQuiz(engine,projector,config,signal,hint){
   }
   const locked=id=>!!results||done||!allowed.includes(id)||(!tutorial&&id===0);
   function select(id){
+    if(id===0){
+      projector.toggleResolution();
+      if(region)fixed.forEach(t=>t.world=world(t.anchor));
+      for(const sign of placed)if(sign?.p)sign.point=world(sign.p)??sign.point;
+      if(engine.walk)engine.followGround(0);
+      engine.audio.play('click');refresh();return;
+    }
     if(locked(id))return;
     if(tutorial){
       seen.add(id);
@@ -2334,7 +2344,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       blanks.forEach((t,i)=>t.name='Joker '+(i+1));message='';refresh();return;
     }
     if(!complete()){
-      message=tutorial&&seen.size<10?'Probiere die übrigen Schalter aus.':forest?'Setze mindestens sieben Tafeln.':arms?'Ordne alle Wappen zu.':'Setze die fehlenden Tafeln.';
+      message=tutorial&&seen.size<9?'Probiere die übrigen Schalter aus.':forest?'Setze mindestens sieben Tafeln.':arms?'Ordne alle Wappen zu.':'Setze die fehlenden Tafeln.';
       status();return;
     }
     hand=-1;message='';
@@ -2411,7 +2421,7 @@ export function buildMapRoom(engine,config){
     const info=core.parseLayoutCsv(await (await read(layout,signal)).text());
 
     const models=[new File([await (await read('./assets/reliefs/hd.json',signal)).text()],'hd.json')];
-    relief=await loadRelief(models,{width:1.93,depth:2.82,signal,layout:info});
+    relief=await loadRelief(models,{width:1.93,depth:2.82,signal,layout:info,high:highResolution});
     signal.throwIfAborted();
     relief.root.position.y=TABLE.y+.006;
     if(relief.format==='stl'){
@@ -2430,7 +2440,7 @@ export function buildMapRoom(engine,config){
     }else await projector.loadRaster(0,config.theme===5||config.theme===0?'./assets/maps/nord.png':localMaps[0]);
     await projector.buildSurface();
     // Seitenflächen direkt an den vier Rändern des Originalrasters.
-    if(relief.format==='json'){
+    function rebuildSides(){
       const {cols,rows}=relief.meta, a=relief.meshes[0].geometry.attributes.position;
       const ring=[],stride=cols+1,vertices=[];
       for(let i=0;i<cols;i++)ring.push(i);
@@ -2443,7 +2453,31 @@ export function buildMapRoom(engine,config){
         vertices.push(...u,...v,...l,...l,...v,...r);
       });
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();
-      relief.meshes[0].add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x967654,side:T.DoubleSide})));
+      const mesh=relief.meshes[0];
+      if(mesh.children.length){
+        mesh.children[0].geometry.dispose();mesh.children[0].geometry=g;
+      }else mesh.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x967654,side:T.DoubleSide})));
+    }
+    rebuildSides();
+    projector.toggleResolution=()=>{
+      const mesh=relief.meshes[0],old=mesh.geometry;
+      const next=relief.createGrid(!highResolution);
+      next.setAttribute('projectionUv',next.attributes.uv);
+      next.boundsTree=new MeshBVH(next);
+      mesh.geometry=next;
+      projector.originals[0][1]=next.attributes.uv;
+      old.boundsTree=null;old.dispose();
+      relief.meta.cols=next.parameters.widthSegments;
+      relief.meta.rows=next.parameters.heightSegments;
+      rebuildSides();
+      highResolution=!highResolution;
+      projector.texture.dispose();
+      projector.canvas.width=highResolution?2304:1728;
+      projector.canvas.height=Math.round(projector.canvas.width*relief.size.depth/relief.size.width);
+      projector.texture=new T.CanvasTexture(projector.canvas);
+      projector.texture.colorSpace=T.SRGBColorSpace;projector.texture.anisotropy=8;
+      projector.material.map=projector.texture;
+      relief.size.height=relief.meta.max_height_mm*relief.scale;
     }
     engine.register(relief.root,{solid:false,interactive:true,onRightClick(){if(engine.terrain)engine.enterTerrain();},onClick(){
       if(isQuiz)quiz?.click();else tour?.click();

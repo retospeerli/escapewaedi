@@ -1,6 +1,6 @@
-import {buildMapRoom} from './projector-engine.js?v=117';
-import {THREE as T} from './engine.js?v=117';
-export const INSTRUCTIONS='Laufe mit WASD oder den Pfeiltasten und schau dich mit der Maus um. Springe per Rechtsklick aufs Relief, gehe ein paar Schritte und springe mit der Leertaste zurück. Teste die zehn Schalter. Versetze die falsch gesteckte Tafel Wädenswil und setze zwei weitere Tafeln deiner Wahl. Links stehen Gewässer und Wälder, rechts Orte und Verkehr, hinten Gemeinden.';
+import {buildMapRoom} from './projector-engine.js?v=118';
+import {THREE as T} from './engine.js?v=118';
+export const INSTRUCTIONS='Laufe mit WASD oder den Pfeiltasten und schau dich mit der Maus um. Springe per Rechtsklick aufs Relief, gehe ein paar Schritte und springe mit der Leertaste zurück. Teste die Kartentasten 1 bis 9. Versetze die falsch gesteckte Tafel Wädenswil und setze zwei weitere Tafeln deiner Wahl. Links stehen Gewässer und Wälder, rechts Orte und Verkehr, hinten Gemeinden.';
 
 function questionButton(engine,ask){
   const group=new T.Group();
@@ -33,6 +33,6 @@ export function buildLevel(engine){
   buildMapRoom(engine,{
     title:'Orientierung',task:INSTRUCTIONS,isQuiz:true,theme:0,questionButton,code:'ZUERICHSEE',
     allowed:[0,1,2,3,4,5,6,7,8,9],layers:[0],tolerance:150,
-    layout:'./assets/maps/nord.csv?v=117',sources:['./assets/reliefs/nord.json']
+    layout:'./assets/maps/nord.csv?v=118',sources:['./assets/reliefs/nord.json']
   });
 }

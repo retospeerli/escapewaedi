@@ -1,4 +1,4 @@
-# Geografie-Escape-Room V1.17 – Wädenswil
+# Geografie-Escape-Room V1.18 – Wädenswil
 Den ZIP-Inhalt mit index.html im Hauptverzeichnis auf GitHub Pages bereitstellen (main, /).
 Die Startdatei index.html enthält die Spielmodule, Three.js, das komprimierte Höhenraster und GeoJSON. Alle benötigten Kartenbilder sind als WebP oder PNG direkt eingebettet. Die PNGs im assets-Ordner dienen als Reserve und der modularen Version. Die Wandseiten und der optionale WMS-Abruf benötigen Internet. Für die Weiterentwicklung mit separaten JS-Dateien verwende modular.html. Diese Variante lädt Three.js 0.170.0 und Addons über jsDelivr. Änderungen an den JS-Dateien wirken nur in der modularen Variante.
 
@@ -13,7 +13,7 @@ Räume 1 bis 4 zeigen dasselbe Gebiet mit unterschiedlichen Ebenen. Das neue Gel
 Das gesamte Archiv entpacken und den Inhalt mit den Ordnern assets und vendor hochladen.
 Wähle einen Spielernamen mit mindestens sechs Buchstaben. Nach jedem Raum den Namen, die Levelnummer und den Code notieren.
 
-- Tutorial · Gehe mit WASD oder den Pfeiltasten und sieh dich mit der Maus um. Klicke mit der rechten Maustaste aufs Relief, gehe ein paar Schritte und springe mit der Leertaste zurück. Probiere die zehn Schalter am Tischrand aus. Die Schummerung bleibt aktiv. Versetze die falsch platzierte Wädenswil-Tafel und setze zwei weitere Tafeln. Links findest du Gewässer und Wälder, rechts Orte und Verkehr, hinten Gemeinden.
+- Tutorial · Gehe mit WASD oder den Pfeiltasten und sieh dich mit der Maus um. Klicke mit der rechten Maustaste aufs Relief, gehe ein paar Schritte und springe mit der Leertaste zurück. Probiere die Schalter 1 bis 9 am Tischrand aus. Die Schummerung bleibt aktiv. Versetze die falsch platzierte Wädenswil-Tafel und setze zwei weitere Tafeln. Links findest du Gewässer und Wälder, rechts Orte und Verkehr, hinten Gemeinden.
 - Drücke den Buzzer im Tutorial einmal. Ab 250 Punkten erscheint «Super!», ab 150 «Gut!» und darunter «Da musst du noch üben.» Jede Punktzahl schaltet das blinkende Fragezeichen rechts neben der Tür frei. Klicke darauf, antworte mit Zürichsee oder Zuerichsee und gehe durch die Tür zum nächsten Code.
 - In den Themenräumen an der linken Wand stehen die Schilder. Gehe mit WASD oder den Pfeiltasten hin und klicke das gewünschte Schild an. Der Name erscheint unten auf dem Bildschirm. Mit einem zweiten Schild wechselst du die Auswahl.
 - Setze das Schild per Linksklick auf das Relief. Rechtsklick aufs Relief bringt dich an den anvisierten Punkt. Leertaste bringt dich an deinen bisherigen Platz im Raum zurück. Auch im Zwergenmodus und in der grossen Karte ein Schild erneut anklicken, um es zu versetzen. Q legt das gewählte Schild zurück auf seinen Tisch.
@@ -42,7 +42,7 @@ Tutorial und Raum 5 reichen bis N 1237300. Die Wappen sind aus den in assets/wap
 
 ## Karten im Tutorial
 
-1 Luftbild · 2 Landeskarte · 3 Gewässer · 4 Verkehrswege · 5 Gemeindegrenzen · 6 Siedlungsflächen · 7 Ortschaften · 8 Bauten · 9 Wald · 0 Schummerung
+1 Luftbild · 2 Landeskarte · 3 Gewässer · 4 Verkehrswege · 5 Gemeindegrenzen · 6 Siedlungsflächen · 7 Ortschaften · 8 Bauten · 9 Wald · 0 Hohe Auflösung (optional)
 
 Luftbild und Landeskarte wechseln sich als Hintergrund ab. Acht PNGs aus Grossrelief-heute wurden auf 1401 × 2048 Pixel verkleinert. Drei grosse Ortsnamen ergänzen Ebene 7. Die exportierte Gewässerkarte war vollständig transparent. Deshalb nutzt das Tutorial assets/maps/3.png für Gewässer und assets/maps/schummerung-hd.webp für die Schummerung. Das Kombinationsbild zeigt bereits enthaltene Ebenen. Das Tutorial verwendet wie Raum 5 das erweiterte Nordrelief. Der zusätzliche Nordstreifen zeigt Schummerung, See und Gemeindegrenzen. Die älteren Rasterebenen enden an ihrer ursprünglichen Nordgrenze. Die Kalibrierung für den physischen Projektor liegt zur Referenz bei und wird auf dem virtuellen Tisch nicht angewendet.
 
@@ -104,10 +104,12 @@ Nach der letzten Tür ist der Escape-Room geschafft. Auf dem Abschlussbildschirm
 - V1.15 · Nach der letzten Tür erscheint die Abschlussfrage mit dem vergrösserbaren Bild zielbild.jpg. Die Kinder geben ihre Antwort der Lehrperson oder im LMS ab. Das Spiel übermittelt und bewertet diese Antwort nicht. Der Bonusflug ist unabhängig davon verfügbar. Das Foto ist auch direkt in index.html enthalten.
 - V1.14 · Freiwilliger Segelflug über Wädenswil nach Abschluss der fünf Räume.
 
-## V1.17 · Relief und SWISSIMAGE
+## V1.18 · Relief und SWISSIMAGE
 
 Die Taste SWISSIMAGE vorne rechts schaltet unabhängig von den Quiz-Ebenen auf das reine Luftbild und zurück. Die Kartenwahl bleibt erhalten. Die alte Taste 1 bleibt für kombinierte Ebenen erhalten. Quelle © swisstopo. Optional die folgende Datei als assets/maps/nord-ortho.jpg ablegen, auch bei der gebündelten index.html. Ohne diese Datei wird die URL beim ersten Umschalten angefragt. Bei Ausfall bleibt im Nordstreifen die Schummerung über dem älteren Luftbildausschnitt sichtbar.
 
 https://wms.geo.admin.ch/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ch.swisstopo.swissimage&STYLES=&CRS=EPSG:2056&BBOX=2688195.741,1223420.776,2696260.006,1237300&WIDTH=2048&HEIGHT=3525&FORMAT=image/jpeg
 
 ProjectorEngine.getElevationAtLV95(E,N) liefert lokales Y in Tischmetern, ausserhalb null. Das Gehen und die Tafeln verwenden dieselbe Geländeoberfläche.
+
+Taste 0 schaltet zwischen Standard (ca. 10,7 m) und hoher Auflösung (ca. 8 m) um. Die Schummerung bleibt immer aktiv. Die Wahl gilt bis zum Neuladen.
