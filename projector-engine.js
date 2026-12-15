@@ -1784,24 +1784,32 @@ export class ProjectorEngine {
     this.active.add(0);this.syncKeys?.();
     // Die Basis bleibt auch ausserhalb der Gemeinde erhalten.
     this.painters.get(0)?.(c);
-    if(this.photo){
-      this.painters.get('swissimage')(c);
-      c.save();c.globalCompositeOperation='multiply';c.globalAlpha=.36;
-      this.painters.get(0)?.(c);c.restore();this.overlay?.(c);this.texture.needsUpdate=true;return;
-    }
     if(this.localOnly)this.painters.get('areasee')?.(c);
     c.save();
     if(this.localOnly)c.clip(this.outline,'evenodd');
-    for(const id of [1,2,0,6,9,4,5,8,3,7])if(this.active.has(id)){
+    const painter=id=>(this.localOnly&&this.painters.get('area'+id))||this.painters.get(id);
+    // Genau eine Bildbasis. Schummerung multiplizieren, damit Weiss neutral bleibt.
+    const base=this.photo?'swissimage':this.active.has(2)?2:this.active.has(1)?1:null;
+    if(base!==null){
+      c.save();
+      c.imageSmoothingQuality='high';
+      c.filter=base===2?'saturate(145%) contrast(112%)':'saturate(128%) contrast(109%)';
+      painter(base)?.(c);
+      c.restore();
+      c.save();
+      c.globalCompositeOperation='multiply';
+      c.globalAlpha=.28;
+      this.painters.get(0)?.(c);
+      c.restore();
+    }
+    // Themen, Referenzen und Auswertung bleiben über jeder Bildbasis.
+    for(const id of [6,9,8,4,5,3,7])if(this.active.has(id)){
+      c.save();
       if(this.overlay&&id===8)c.globalAlpha=.35;
       if(this.overlay&&id===9)c.globalAlpha=.63;
       if(this.overlay&&id===6)c.globalAlpha=.65;
-      if(id===0&&(this.active.has(1)||this.active.has(2)))c.globalAlpha=.36;
-      c.save();
-      const layer=this.localOnly?this.painters.get('area'+id):null;
-      (layer||this.painters.get(id))?.(c);
-
-      c.restore();c.globalAlpha=1;
+      painter(id)?.(c);
+      c.restore();
     }
     if(this.code&&this.active.has(7)){
       c.save();if(this.tutorialScale){c.translate(0,1754*(1-this.tutorialScale));c.scale(1,this.tutorialScale);}c.font='bold 38px sans-serif';c.lineWidth=9;c.textAlign='center';c.strokeStyle='white';c.fillStyle='#16344b';
@@ -2043,6 +2051,7 @@ async function prepareQuiz(engine,projector,config,signal,hint){
       engine.audio.play('click');refresh();return;
     }
     if(locked(id))return;
+    if((id===1||id===2)&&projector.photo){projector.photo=false;projector.active.delete(id);}
     if(tutorial){
       seen.add(id);
       if(id===1||id===2)projector.active.delete(3-id);
